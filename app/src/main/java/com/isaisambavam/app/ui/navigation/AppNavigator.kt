@@ -55,6 +55,15 @@ sealed interface AppRoute {
 
     /** The Equalizer's list of preset curves. */
     data object EqualizerPresets : AppRoute
+
+    /** Personal local profile, analytics privacy, and onboarding launcher. */
+    data object PersonalProfile : AppRoute
+
+    /** Multi-select music language preferences and recommendation filter mode. */
+    data object MusicLanguages : AppRoute
+
+    /** ISAI Wrapped analytics, Music Age, 10-slide story, and shareable cards. */
+    data object IsaiWrapped : AppRoute
 }
 
 /**

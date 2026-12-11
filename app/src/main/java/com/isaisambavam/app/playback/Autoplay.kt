@@ -6,6 +6,8 @@ import com.isaisambavam.app.data.model.SearchFilter
 import com.isaisambavam.app.data.model.SearchResult
 import com.isaisambavam.app.data.model.QueueTier
 import com.isaisambavam.app.data.model.Song
+import com.isaisambavam.app.data.personal.LanguageRecommendationFilter
+import com.isaisambavam.app.data.personal.PersonalProfileStore
 import com.isaisambavam.app.data.sources.SourceRegistry
 import com.isaisambavam.app.data.sources.TrackMatcher
 import com.isaisambavam.app.playback.QueueCoordinator.asQueueEntry
@@ -105,7 +107,16 @@ suspend fun loadAutoplayTracks(
     // A music video plays on with music videos, as YouTube Music does — unless
     // they would only be converted again, when the station's songs are the answer.
     val videos = seedSong.isVideo && seed == seedSong.videoId && !MusicOnlyPlayback.isActive()
-    val related = YtMusicRepository.radio(seed, preferVideo = videos).getOrElse { return Result.failure(it) }
+    val rawRelated = YtMusicRepository.radio(seed, preferVideo = videos).getOrElse { return Result.failure(it) }
+    val langPrefs = PersonalProfileStore.state.value.languageFilterPreferences
+    val related = LanguageRecommendationFilter.filterAndRank(rawRelated, langPrefs) { track ->
+        LanguageRecommendationFilter.classifyTitleAndSubtitle(
+            title = track.title,
+            subtitle = track.artist,
+            videoId = track.videoId,
+            prefs = langPrefs,
+        )
+    }
     val extra = QueueBuilder.extend(existing, related, limit, preferVideos = videos)
     if (extra.isEmpty()) return Result.success(emptyList())
 

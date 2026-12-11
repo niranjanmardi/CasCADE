@@ -1,0 +1,389 @@
+package com.isaisambavam.app.data.personal
+
+import com.isaisambavam.app.data.stats.ListeningStats
+import com.isaisambavam.app.data.stats.RankedEntry
+import com.isaisambavam.app.data.stats.RankedSong
+import com.isaisambavam.app.data.stats.ReplayPeriod
+import com.isaisambavam.app.data.stats.ReplaySummary
+import com.isaisambavam.app.data.stats.TrackEntry
+import java.time.LocalDate
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+enum class WrappedPeriod(val label: String, val replayPeriod: ReplayPeriod) {
+    MONTHLY("This Month", ReplayPeriod.THIS_MONTH),
+    YEARLY("This Year", ReplayPeriod.THIS_YEAR),
+    ALL_TIME("All Time", ReplayPeriod.ALL_TIME),
+}
+
+data class RankedLanguage(
+    val language: MusicLanguage,
+    val ms: Long,
+    val plays: Int,
+)
+
+data class TrackYearStat(
+    val song: RankedSong,
+    val releaseYear: Int,
+)
+
+data class MusicAgeResult(
+    val eligible: Boolean,
+    val musicAge: Int?,
+    val averageSongAge: Double?,
+    val weightedReleaseYear: Double?,
+    val qualifiedTracksWithYear: Int,
+    val totalQualifiedTracks: Int,
+    val coverageFraction: Float,
+    val insufficientReason: String? = null,
+) {
+    companion object {
+        const val MIN_QUALIFIED_TRACKS = 10
+        const val MIN_COVERAGE_FRACTION = 0.25f
+        const val REFERENCE_OFFSET = 18
+        const val INSUFFICIENT_DATA_MESSAGE =
+            "Your music story is still being written. Listen to more songs to discover your Music Age."
+    }
+}
+
+data class AgeComparisonResult(
+    val actualAge: Int,
+    val musicAge: Int,
+    val differenceYears: Int,
+    val averageSongAge: Double,
+    val summaryLine: String,
+)
+
+data class EraPersonality(
+    val title: String,
+    val message: String,
+)
+
+data class WrappedReport(
+    val period: WrappedPeriod,
+    val periodTitle: String,
+    val totalMinutes: Long,
+    val totalHours: Long,
+    val totalPlays: Int,
+    val uniqueSongs: Int,
+    val mostPlayedSong: RankedSong?,
+    val topFiveSongs: List<RankedSong>,
+    val topFiveArtists: List<RankedEntry>,
+    val favouriteAlbum: RankedEntry?,
+    val mostListenedLanguage: RankedLanguage?,
+    val languageBreakdown: List<RankedLanguage>,
+    val decadeDurationsMs: Map<Int, Long>,
+    val favouriteDecade: Int?,
+    val oldestSong: TrackYearStat?,
+    val newestSong: TrackYearStat?,
+    val musicAge: MusicAgeResult,
+    val ageComparison: AgeComparisonResult?,
+    val eraPersonality: EraPersonality?,
+    val isYearEndRecapAvailable: Boolean,
+) {
+    val hasAnyListeningData: Boolean
+        get() = totalPlays > 0 || totalMinutes > 0 || topFiveSongs.isNotEmpty()
+}
+
+/**
+ * Pure analytics & Music Age computation for ISAI Wrapped, backed by [ListeningStats].
+ */
+object WrappedAnalytics {
+
+    private val COMPILATION_OR_REMASTER_MARKERS = listOf(
+        "remaster", "remastered", "greatest hits", "best of", "anthology",
+        "compilation", "collection", "jukebox", "superhits", "mega hits",
+        "reissue", "anniversary edition", "deluxe edition",
+    )
+
+    fun validateReleaseYear(
+        rawYear: Int?,
+        albumTitle: String? = null,
+        songTitle: String? = null,
+        currentYear: Int = LocalDate.now().year,
+    ): Int? {
+        val year = rawYear ?: return null
+        if (year !in 1920..currentYear) return null
+        val metaText = "${albumTitle.orEmpty()} ${songTitle.orEmpty()}".lowercase()
+        // Reject years likely taken from compilation/remaster packages unless original year is known.
+        if (COMPILATION_OR_REMASTER_MARKERS.any { metaText.contains(it) }) {
+            return null
+        }
+        return year
+    }
+
+    suspend fun buildReport(
+        period: WrappedPeriod,
+        profile: PersonalProfileState,
+        currentDate: LocalDate = LocalDate.now(),
+    ): WrappedReport {
+        val summary: ReplaySummary = ListeningStats.summary(period.replayPeriod)
+        val rawTracks: List<TrackEntry> = ListeningStats.trackEntriesForPeriod(period.replayPeriod)
+        return computeFromInputs(
+            period = period,
+            summary = summary,
+            trackEntries = rawTracks,
+            profile = profile,
+            currentDate = currentDate,
+        )
+    }
+
+    internal fun computeFromInputs(
+        period: WrappedPeriod,
+        summary: ReplaySummary,
+        trackEntries: List<TrackEntry>,
+        profile: PersonalProfileState,
+        currentDate: LocalDate = LocalDate.now(),
+    ): WrappedReport {
+        val currentYear = currentDate.year
+        val overrides = profile.trackLanguageOverrides
+
+        // Qualified plays: tracks with at least 1 qualified play or >= 30s active listening
+        val qualifiedEntries = trackEntries.filter { it.plays > 0 || it.ms >= 30_000L }
+
+        // Language breakdown
+        val langTotals = LinkedHashMap<MusicLanguage, Pair<Long, Int>>()
+        trackEntries.forEach { entry ->
+            val resolved = overrides[entry.id]
+                ?: MusicLanguage.fromCode(entry.lang)
+                ?: MusicLanguageClassifier.classify(
+                    title = entry.title,
+                    artist = entry.artist,
+                    album = entry.album,
+                    videoId = entry.id,
+                    overrides = overrides,
+                ).language
+            if (resolved != null && entry.ms > 0L) {
+                val prev = langTotals[resolved] ?: (0L to 0)
+                langTotals[resolved] = (prev.first + entry.ms) to (prev.second + entry.plays)
+            }
+        }
+        val languageBreakdown = langTotals.entries
+            .sortedByDescending { it.value.first }
+            .map { RankedLanguage(it.key, it.value.first, it.value.second) }
+
+        // Validated release year map
+        val entryYearById = HashMap<String, Int>()
+        val decadeDurations = LinkedHashMap<Int, Long>()
+        var oldestStat: TrackYearStat? = null
+        var newestStat: TrackYearStat? = null
+
+        val rankedById = summary.songs.associateBy { it.song.videoId }
+        qualifiedEntries.forEach { entry ->
+            val validatedYear = validateReleaseYear(
+                rawYear = entry.releaseYear,
+                albumTitle = entry.album,
+                songTitle = entry.title,
+                currentYear = currentYear,
+            ) ?: return@forEach
+
+            entryYearById[entry.id] = validatedYear
+            val decade = (validatedYear / 10) * 10
+            decadeDurations[decade] = (decadeDurations[decade] ?: 0L) + entry.ms.coerceAtLeast(1L)
+
+            val rankedSong = rankedById[entry.id] ?: RankedSong(
+                song = com.isaisambavam.app.data.model.Song(
+                    videoId = entry.id,
+                    title = entry.title,
+                    artist = entry.artist,
+                    thumbnailUrl = entry.art,
+                    artistId = entry.artistId,
+                    albumId = entry.albumId,
+                    albumName = entry.album,
+                ),
+                ms = entry.ms,
+                plays = entry.plays,
+            )
+            if (oldestStat == null || validatedYear < oldestStat!!.releaseYear) {
+                oldestStat = TrackYearStat(rankedSong, validatedYear)
+            }
+            if (newestStat == null || validatedYear > newestStat!!.releaseYear) {
+                newestStat = TrackYearStat(rankedSong, validatedYear)
+            }
+        }
+
+        val musicAge = calculateMusicAge(
+            qualifiedTracks = qualifiedEntries,
+            validatedYearById = entryYearById,
+            currentYear = currentYear,
+        )
+
+        val ageComparison = if (musicAge.eligible && musicAge.musicAge != null && musicAge.averageSongAge != null && profile.age != null) {
+            val diff = musicAge.musicAge - profile.age
+            AgeComparisonResult(
+                actualAge = profile.age,
+                musicAge = musicAge.musicAge,
+                differenceYears = diff,
+                averageSongAge = musicAge.averageSongAge,
+                summaryLine = comparisonLine(profile.age, musicAge.musicAge),
+            )
+        } else {
+            null
+        }
+
+        val favouriteDecade = decadeDurations.entries.maxByOrNull { it.value }?.key
+        val eraPersonality = determineEraPersonality(
+            musicAge = musicAge,
+            decadeDurations = decadeDurations,
+            seed = summary.distinctSongs + summary.totalPlays,
+        )
+
+        return WrappedReport(
+            period = period,
+            periodTitle = if (period == WrappedPeriod.YEARLY) "${currentDate.year} ISAI Wrapped" else "${summary.label} Wrapped",
+            totalMinutes = summary.minutes,
+            totalHours = summary.hours,
+            totalPlays = summary.totalPlays,
+            uniqueSongs = summary.distinctSongs,
+            mostPlayedSong = summary.songs.firstOrNull(),
+            topFiveSongs = summary.songs.take(5),
+            topFiveArtists = summary.artists.take(5),
+            favouriteAlbum = summary.albums.firstOrNull(),
+            mostListenedLanguage = languageBreakdown.firstOrNull(),
+            languageBreakdown = languageBreakdown,
+            decadeDurationsMs = decadeDurations.toSortedMap(),
+            favouriteDecade = favouriteDecade,
+            oldestSong = oldestStat,
+            newestSong = newestStat,
+            musicAge = musicAge,
+            ageComparison = ageComparison,
+            eraPersonality = eraPersonality,
+            isYearEndRecapAvailable = currentDate.monthValue == 12 || !summary.isEmpty,
+        )
+    }
+
+    /**
+     * Exact formula:
+     *   Weighted Release Year = Sum(Track Release Year * Listening Duration) / Sum(Listening Duration)
+     *   Average Song Age      = Current Year - Weighted Release Year
+     *   Music Age             = Round(Average Song Age + 18)
+     */
+    fun calculateMusicAge(
+        qualifiedTracks: List<TrackEntry>,
+        validatedYearById: Map<String, Int>,
+        currentYear: Int,
+    ): MusicAgeResult {
+        val distinctQualified = qualifiedTracks.distinctBy { it.id }
+        val totalQualifiedCount = distinctQualified.size
+        val withYear = distinctQualified.mapNotNull { entry ->
+            val year = validatedYearById[entry.id] ?: return@mapNotNull null
+            entry to year
+        }
+        val tracksWithYear = withYear.size
+        val coverage = if (totalQualifiedCount > 0) {
+            tracksWithYear.toFloat() / totalQualifiedCount.toFloat()
+        } else {
+            0f
+        }
+
+        if (tracksWithYear < MusicAgeResult.MIN_QUALIFIED_TRACKS ||
+            coverage < MusicAgeResult.MIN_COVERAGE_FRACTION
+        ) {
+            return MusicAgeResult(
+                eligible = false,
+                musicAge = null,
+                averageSongAge = null,
+                weightedReleaseYear = null,
+                qualifiedTracksWithYear = tracksWithYear,
+                totalQualifiedTracks = totalQualifiedCount,
+                coverageFraction = coverage,
+                insufficientReason = MusicAgeResult.INSUFFICIENT_DATA_MESSAGE,
+            )
+        }
+
+        var weightedYearNumerator = 0.0
+        var totalWeight = 0.0
+        for ((entry, year) in withYear) {
+            val weight = entry.ms.coerceAtLeast(1L).toDouble()
+            weightedYearNumerator += year.toDouble() * weight
+            totalWeight += weight
+        }
+        if (totalWeight <= 0.0) {
+            return MusicAgeResult(
+                eligible = false,
+                musicAge = null,
+                averageSongAge = null,
+                weightedReleaseYear = null,
+                qualifiedTracksWithYear = tracksWithYear,
+                totalQualifiedTracks = totalQualifiedCount,
+                coverageFraction = coverage,
+                insufficientReason = MusicAgeResult.INSUFFICIENT_DATA_MESSAGE,
+            )
+        }
+
+        val weightedReleaseYear = weightedYearNumerator / totalWeight
+        val averageSongAge = (currentYear.toDouble() - weightedReleaseYear).coerceAtLeast(0.0)
+        val musicAge = (averageSongAge + MusicAgeResult.REFERENCE_OFFSET).roundToInt()
+
+        return MusicAgeResult(
+            eligible = true,
+            musicAge = musicAge,
+            averageSongAge = averageSongAge,
+            weightedReleaseYear = weightedReleaseYear,
+            qualifiedTracksWithYear = tracksWithYear,
+            totalQualifiedTracks = totalQualifiedCount,
+            coverageFraction = coverage,
+        )
+    }
+
+    internal fun determineEraPersonality(
+        musicAge: MusicAgeResult,
+        decadeDurations: Map<Int, Long>,
+        seed: Int,
+    ): EraPersonality? {
+        if (!musicAge.eligible || musicAge.weightedReleaseYear == null) {
+            return if (decadeDurations.isNotEmpty()) {
+                EraPersonality(
+                    title = "Timeless Listener",
+                    message = "Good music has no expiry date.",
+                )
+            } else {
+                null
+            }
+        }
+
+        val totalMs = decadeDurations.values.sum().coerceAtLeast(1L)
+        val multiDecades = decadeDurations.values.count { it.toDouble() / totalMs >= 0.20 }
+        val spanYears = if (decadeDurations.keys.size >= 2) {
+            (decadeDurations.keys.max() - decadeDurations.keys.min())
+        } else {
+            0
+        }
+
+        val weightedYear = musicAge.weightedReleaseYear
+        val title = when {
+            spanYears >= 30 && multiDecades >= 2 -> "Timeless Listener"
+            multiDecades >= 3 -> "Era Hopper"
+            weightedYear < 1985.0 -> "Vintage Vibes"
+            weightedYear < 1990.0 -> "Retro Explorer"
+            weightedYear < 2000.0 -> "90s Rewind"
+            weightedYear < 2010.0 -> "2000s Time Traveller"
+            weightedYear < 2019.0 -> "2010s Nostalgia"
+            else -> "Modern Beat Explorer"
+        }
+
+        val messages = listOf(
+            "Born in one era. Vibing in another.",
+            "Your playlist has its own time machine.",
+            "Good music has no expiry date.",
+            "Different decades. Same vibe.",
+            "Your playlist refuses to follow the calendar.",
+            "Un playlist-ku time machine irukku pola!",
+            "Paattu pazhasu illa, evergreen!",
+        )
+        return EraPersonality(
+            title = title,
+            message = messages[abs(seed) % messages.size],
+        )
+    }
+
+    private fun comparisonLine(actualAge: Int, musicAge: Int): String {
+        val delta = musicAge - actualAge
+        return when {
+            delta >= 12 -> "${delta} years older at heart musically — pure soul collector."
+            delta >= 4 -> "${delta} years ahead musically — classic taste runs strong."
+            delta <= -4 -> "${abs(delta)} years fresher musically — tuned into today's sound."
+            else -> "Your music taste and calendar practically high-five."
+        }
+    }
+}

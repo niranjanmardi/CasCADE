@@ -60,6 +60,12 @@ import com.isaisambavam.app.data.model.LikeStatus
 import com.isaisambavam.app.data.model.MoodGenre
 import com.isaisambavam.app.data.model.MoodGenreSection
 import com.isaisambavam.app.data.model.PlaylistPrivacy
+import com.isaisambavam.app.data.personal.LanguageRecommendationFilter
+import com.isaisambavam.app.data.personal.MusicLanguageFilterPreferences
+import com.isaisambavam.app.data.personal.PersonalProfileStore
+import com.isaisambavam.app.data.personal.RecommendationLanguageMode
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import com.isaisambavam.app.data.model.SearchFilter
 import com.isaisambavam.app.data.model.SearchResult
 import com.isaisambavam.app.data.model.ShelfItem
@@ -143,6 +149,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Titles already on screen, so a later page can't repeat a shelf. */
     private val homeSeenTitles = mutableSetOf<String>()
+    private val rawHomeShelves = mutableListOf<HomeShelf>()
+    private val _homeStrictFilterEmpty = MutableStateFlow(false)
+    val homeStrictFilterEmpty: StateFlow<Boolean> = _homeStrictFilterEmpty.asStateFlow()
 
     private val _homeLoadingMore = MutableStateFlow(false)
 
@@ -1703,6 +1712,82 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // downloaded it — see AppUpdateChecker.clearCache.
             AppUpdateChecker.clearCache(getApplication())
         }
+        viewModelScope.launch {
+            PersonalProfileStore.state
+                .map { it.languageFilterPreferences }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { prefs ->
+                    val app = getApplication<Application>()
+                    withContext(Dispatchers.IO) {
+                        runCatching { File(app.filesDir, HOME_FEED_FILE).delete() }
+                        runCatching { File(app.filesDir, TOP_PICKS_FILE).delete() }
+                    }
+                    if (rawHomeShelves.isNotEmpty()) {
+                        _home.value = UiState.Success(filterHomeShelves(rawHomeShelves.toList(), prefs))
+                    }
+                    loadTopPicks(listenerKey(), rebuild = true)
+                    if (rawHomeShelves.isEmpty() && _home.value !is UiState.Loading) {
+                        loadHome()
+                    }
+                }
+        }
+    }
+
+    fun switchToPreferredLanguageMode() {
+        PersonalProfileStore.setRecommendationMode(RecommendationLanguageMode.PREFERRED)
+    }
+
+    fun enableIncludeUnknownLanguages() {
+        PersonalProfileStore.setIncludeUnknownInStrictMode(true)
+    }
+
+    private fun isHistoryShelf(title: String): Boolean {
+        val lower = title.lowercase(Locale.ROOT)
+        return "recently played" in lower || "listen again" in lower || "history" in lower || "your recents" in lower
+    }
+
+    private fun filterHomeShelves(
+        shelves: List<HomeShelf>,
+        prefs: MusicLanguageFilterPreferences = PersonalProfileStore.state.value.languageFilterPreferences,
+    ): List<HomeShelf> {
+        if (prefs.mode == RecommendationLanguageMode.ALL || prefs.selectedLanguages.isEmpty()) {
+            _homeStrictFilterEmpty.value = false
+            return shelves
+        }
+        var hadDiscoveryItems = false
+        var keptDiscoveryItems = false
+        val filtered = shelves.mapNotNull { shelf ->
+            if (isHistoryShelf(shelf.title)) return@mapNotNull shelf
+            if (shelf.items.isNotEmpty()) hadDiscoveryItems = true
+            val nextItems = LanguageRecommendationFilter.filterAndRank(shelf.items, prefs) { item ->
+                LanguageRecommendationFilter.classifyTitleAndSubtitle(
+                    title = item.title,
+                    subtitle = item.subtitle,
+                    videoId = item.videoId,
+                    prefs = prefs,
+                )
+            }
+            if (nextItems.isEmpty()) null else {
+                keptDiscoveryItems = true
+                shelf.copy(items = nextItems)
+            }
+        }
+        _homeStrictFilterEmpty.value =
+            prefs.mode == RecommendationLanguageMode.SELECTED_ONLY && hadDiscoveryItems && !keptDiscoveryItems
+        return filtered
+    }
+
+    private fun filterSongsByLanguage(songs: List<Song>): List<Song> {
+        val prefs = PersonalProfileStore.state.value.languageFilterPreferences
+        return LanguageRecommendationFilter.filterAndRank(songs, prefs) { song ->
+            LanguageRecommendationFilter.classifyTitleAndSubtitle(
+                title = song.title,
+                subtitle = song.artist,
+                videoId = song.videoId,
+                prefs = prefs,
+            )
+        }
     }
 
     /**
@@ -1839,8 +1924,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun fetchMixes(identity: String?) {
+        val prefs = PersonalProfileStore.state.value.languageFilterPreferences
         val state: UiState<List<KeyedMix>> = YtMusicRepository.mixedForYouKeyed().fold(
-            onSuccess = { UiState.Success(it) },
+            onSuccess = { mixes ->
+                val filtered = LanguageRecommendationFilter.filterAndRank(mixes, prefs) { mix ->
+                    LanguageRecommendationFilter.classifyTitleAndSubtitle(
+                        title = "${mix.item.title} ${mix.englishTitle}",
+                        subtitle = mix.item.subtitle,
+                        videoId = mix.item.videoId,
+                        prefs = prefs,
+                    )
+                }
+                UiState.Success(filtered)
+            },
             onFailure = { UiState.Error(it.friendly()) },
         )
         // A switch while this was in flight has already asked for the new
@@ -1899,8 +1995,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _moodGenreShelves.value = YtMusicRepository.moodGenreShelves(item.browseId, item.params).fold(
                 onSuccess = { shelves ->
+                    val filtered = filterHomeShelves(shelves)
                     if (shelves.isEmpty()) UiState.Error(text(R.string.nothing_to_explore))
-                    else UiState.Success(shelves)
+                    else UiState.Success(filtered)
                 },
                 onFailure = { UiState.Error(it.friendly()) },
             )
@@ -1925,6 +2022,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _home.value = UiState.Loading
         homeContinuation = null
         homeSeenTitles.clear()
+        rawHomeShelves.clear()
+        _homeStrictFilterEmpty.value = false
         _homeLoadingMore.value = false
         _homeRecentlyPlayedLoading.value = _signedIn.value
         // The core feed plus one browse per supplement. Recently played is left
@@ -1949,8 +2048,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val filtered = combined.withoutRepeatsOf(emptyList())
                     .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
                 if (filtered.isNotEmpty()) {
-                    _home.value = UiState.Success(filtered)
-                    persistHomeCache(identity, HomeFeed(filtered, homeContinuation))
+                    rawHomeShelves.clear()
+                    rawHomeShelves.addAll(filtered)
+                    val displayShelves = filterHomeShelves(filtered)
+                    _home.value = UiState.Success(displayShelves)
+                    persistHomeCache(identity, HomeFeed(displayShelves, homeContinuation))
                 }
             }
 
@@ -2091,7 +2193,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val shelves = withTimeoutOrNull(8_000L) { _home.first { it !is UiState.Loading } }
             .let { (it as? UiState.Success)?.data.orEmpty() }
         try {
-            TopPicks.build(shelves, tasteDeferred.await())
+            val prefs = PersonalProfileStore.state.value.languageFilterPreferences
+            val built = TopPicks.build(shelves, tasteDeferred.await()) ?: return@coroutineScope null
+            LanguageRecommendationFilter.filterAndRank(built, prefs) { pick ->
+                val textHint = listOfNotNull(
+                    pick.title.takeIf { it.isNotBlank() },
+                    pick.artistName,
+                    pick.hints.joinToString(" ").takeIf { it.isNotBlank() },
+                ).joinToString(" ")
+                LanguageRecommendationFilter.classifyTitleAndSubtitle(
+                    title = textHint,
+                    subtitle = pick.subtitle,
+                    videoId = pick.watch?.videoId,
+                    prefs = prefs,
+                )
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -2126,25 +2242,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun publishHomeShelves(shelves: List<HomeShelf>, prepend: Boolean = false) {
         val existing = (_home.value as? UiState.Success)?.data.orEmpty()
         if (prepend) {
-            // YouTube's core home can also contain a stale "Recently played"
-            // shelf. The dedicated history endpoint wins and replaces it.
             val replacing = shelves.map { it.title.lowercase(Locale.ROOT) }.toSet()
             homeSeenTitles.addAll(replacing)
-            _home.value = UiState.Success(shelves + existing.filterNot {
+            val nextRaw = shelves + rawHomeShelves.filterNot { it.title.lowercase(Locale.ROOT) in replacing }
+            rawHomeShelves.clear()
+            rawHomeShelves.addAll(nextRaw)
+            val filteredNew = filterHomeShelves(shelves)
+            _home.value = UiState.Success(filteredNew + existing.filterNot {
                 it.title.lowercase(Locale.ROOT) in replacing
             })
             return
         }
-        val added = shelves.withoutRepeatsOf(existing)
+        val addedRaw = shelves.withoutRepeatsOf(rawHomeShelves)
             .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
-        if (added.isNotEmpty()) _home.value = UiState.Success(existing + added)
+        if (addedRaw.isNotEmpty()) {
+            rawHomeShelves.addAll(addedRaw)
+            val addedDisplay = filterHomeShelves(addedRaw)
+            if (addedDisplay.isNotEmpty() || existing.isNotEmpty()) {
+                _home.value = UiState.Success(existing + addedDisplay)
+            }
+        }
     }
 
     /** Refreshes the core feed without blanking the current Play page first. */
     private suspend fun refreshHome(identity: String?) = coroutineScope {
         val recent = if (_signedIn.value) async { YtMusicRepository.homeRecentlyPlayed() } else null
-        // Top Picks keeps to its hour; a pull refreshes the feed, not the
-        // picks, unless the hour has already turned over.
         if (topPicksJob?.isActive != true) loadTopPicks(identity, rebuild = false)
         YtMusicRepository.home().onSuccess { feed ->
             if (identity != listenerKey()) return@onSuccess
@@ -2153,8 +2275,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val shelves = feed.shelves.withoutRepeatsOf(emptyList())
                 .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
             if (shelves.isNotEmpty()) {
-                _home.value = UiState.Success(shelves)
-                persistHomeCache(identity, HomeFeed(shelves, homeContinuation))
+                rawHomeShelves.clear()
+                rawHomeShelves.addAll(shelves)
+                val displayShelves = filterHomeShelves(shelves)
+                _home.value = UiState.Success(displayShelves)
+                persistHomeCache(identity, HomeFeed(displayShelves, homeContinuation))
             }
         }
         recent?.await()?.onSuccess { shelf ->
@@ -2176,13 +2301,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             YtMusicRepository.moreHome(token).onSuccess { feed ->
                 if (identity == listenerKey()) {
                     val existing = (_home.value as? UiState.Success)?.data ?: emptyList()
-                    val added = feed.shelves.withoutRepeatsOf(existing)
+                    val addedRaw = feed.shelves.withoutRepeatsOf(rawHomeShelves)
                         .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
-                    // A page with nothing new signals the feed has looped back on
-                    // itself rather than run dry with a token still attached —
-                    // treat it the same as exhausted so scrolling can't spin here.
-                    homeContinuation = feed.continuation.takeIf { added.isNotEmpty() }
-                    if (added.isNotEmpty()) _home.value = UiState.Success(existing + added)
+                    rawHomeShelves.addAll(addedRaw)
+                    val addedDisplay = filterHomeShelves(addedRaw)
+                    homeContinuation = feed.continuation.takeIf { addedRaw.isNotEmpty() }
+                    if (addedDisplay.isNotEmpty()) _home.value = UiState.Success(existing + addedDisplay)
                 }
             }
             if (identity == listenerKey()) _homeLoadingMore.value = false
@@ -2874,6 +2998,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val root = org.json.JSONObject(file.readText())
             val cachedIdentity = root.optString("identity", "").takeIf { root.has("identity") && !root.isNull("identity") }
             if (cachedIdentity != identity) return@runCatching null
+            val expectedSig = PersonalProfileStore.state.value.languageFilterPreferences.cacheSignature()
+            val cachedSig = root.optString("langSignature", "")
+            if (cachedSig != expectedSig) return@runCatching null
             val continuation = root.optString("continuation", "").takeIf { it.isNotBlank() && !root.isNull("continuation") }
             val shelvesJson = root.optJSONArray("shelves") ?: return@runCatching null
             val shelves = buildList(shelvesJson.length()) {
@@ -2920,6 +3047,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             runCatching {
                 val root = org.json.JSONObject().apply {
                     put("identity", identity ?: org.json.JSONObject.NULL)
+                    put("langSignature", PersonalProfileStore.state.value.languageFilterPreferences.cacheSignature())
                     put("continuation", feed.continuation ?: org.json.JSONObject.NULL)
                     put(
                         "shelves",
@@ -3247,7 +3375,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 UiState.Error(text(R.string.no_tracks_here))
                             } else {
                                 more = page.continuation
-                                suggested = page.suggested.withArtwork(thumbnailUrl ?: artwork)
+                                suggested = filterSongsByLanguage(page.suggested.withArtwork(thumbnailUrl ?: artwork))
                                 library = page.library
                                 UiState.Success(page.songs.withArtwork(thumbnailUrl ?: artwork))
                             }

@@ -9,6 +9,7 @@ import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.foundation.Image
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,9 +35,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,12 +55,15 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.Folder
@@ -155,6 +163,17 @@ fun HomeScreen(
     artworkMotion: Boolean = true,
     /** The Replay year story's button beside the wordmark, or null for none. See [ReplayYearButton]. */
     replayYear: ReplayYearBadge? = null,
+    personalGreetingPrimary: String? = null,
+    personalGreetingSecondary: String? = null,
+    profileInitials: String? = null,
+    onProfileClick: (() -> Unit)? = null,
+    languageSummaryLabel: String? = null,
+    onLanguageShortcutClick: (() -> Unit)? = null,
+    showWrappedPromo: Boolean = false,
+    onWrappedPromoClick: (() -> Unit)? = null,
+    strictLanguageFilterEmpty: Boolean = false,
+    onUsePreferredLanguages: (() -> Unit)? = null,
+    onIncludeUnknownLanguages: (() -> Unit)? = null,
 ) {
     // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
     val feedReady = state !is UiState.Loading
@@ -188,6 +207,23 @@ fun HomeScreen(
         ) {
             if (title != null) {
                 item { HomeTitle(title, replayYear) }
+            }
+            if (personalGreetingPrimary != null) {
+                item(key = "personal-greeting") {
+                    PersonalHomeGreetingBar(
+                        primary = personalGreetingPrimary,
+                        secondary = personalGreetingSecondary,
+                        profileInitials = profileInitials,
+                        onProfileClick = onProfileClick,
+                        languageLabel = languageSummaryLabel,
+                        onLanguageClick = onLanguageShortcutClick,
+                    )
+                }
+            }
+            if (showWrappedPromo && onWrappedPromoClick != null) {
+                item(key = "isai-wrapped-promo") {
+                    IsaiWrappedHomePromoCard(onClick = onWrappedPromoClick)
+                }
             }
             if (!signedIn && onSignIn != null) {
                 item {
@@ -236,6 +272,15 @@ fun HomeScreen(
                         currentSong = currentSong,
                         isPlaying = isPlaying,
                     )
+                    if (strictLanguageFilterEmpty) {
+                        item(key = "strict-language-empty") {
+                            StrictLanguageEmptyCard(
+                                onOpenLanguages = onLanguageShortcutClick,
+                                onUsePreferred = onUsePreferredLanguages,
+                                onIncludeUnknown = onIncludeUnknownLanguages,
+                            )
+                        }
+                    }
                     if (loadingMore) feedMoreSkeleton()
                 }
             }
@@ -1044,5 +1089,184 @@ internal fun ShelfCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+@Composable
+private fun PersonalHomeGreetingBar(
+    primary: String,
+    secondary: String?,
+    profileInitials: String?,
+    onProfileClick: (() -> Unit)?,
+    languageLabel: String?,
+    onLanguageClick: (() -> Unit)?,
+) {
+    val orange = Color(0xFFFF8A00)
+    val red = Color(0xFFE52325)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER, vertical = 4.dp)
+            .padding(bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = primary,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!secondary.isNullOrBlank()) {
+                Text(
+                    text = secondary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (!languageLabel.isNullOrBlank() && onLanguageClick != null) {
+            Surface(
+                shape = CircleShape,
+                color = orange.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, orange.copy(alpha = 0.45f)),
+                modifier = Modifier.clip(CircleShape).clickable(onClick = onLanguageClick),
+            ) {
+                Text(
+                    text = languageLabel,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+        }
+        if (onProfileClick != null) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(red, orange)))
+                    .clickable(onClick = onProfileClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = profileInitials?.ifBlank { "IS" } ?: "IS",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun IsaiWrappedHomePromoCard(onClick: () -> Unit) {
+    val orange = Color(0xFFFF8A00)
+    val red = Color(0xFFE52325)
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = Color(0xFF1A0B08),
+        border = BorderStroke(1.dp, Brush.horizontalGradient(listOf(red, orange))),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER)
+            .padding(bottom = 16.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "ISAI WRAPPED",
+                    color = Color(0xFFFFAD68),
+                    fontSize = 11.sp,
+                    letterSpacing = 1.4.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "Your Music Age & Listening Story",
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Surface(
+                shape = CircleShape,
+                color = orange,
+            ) {
+                Text(
+                    text = "Open",
+                    color = Color.Black,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StrictLanguageEmptyCard(
+    onOpenLanguages: (() -> Unit)?,
+    onUsePreferred: (() -> Unit)?,
+    onIncludeUnknown: (() -> Unit)?,
+) {
+    val orange = Color(0xFFFF8A00)
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        border = BorderStroke(1.dp, orange.copy(alpha = 0.35f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER, vertical = 12.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = "No confident matches for strict language filter",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+                text = "Your current recommendations don't have enough verified matches in Selected Languages Only. Search, playlists, favourites, and downloads remain unrestricted.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onUsePreferred != null) {
+                    Button(
+                        onClick = onUsePreferred,
+                        colors = ButtonDefaults.buttonColors(containerColor = orange, contentColor = Color.Black),
+                        shape = CircleShape,
+                    ) {
+                        Text("Use Preferred Mode", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (onIncludeUnknown != null) {
+                    OutlinedButton(onClick = onIncludeUnknown, shape = CircleShape) {
+                        Text("Include Unknown", fontSize = 12.5.sp)
+                    }
+                } else if (onOpenLanguages != null) {
+                    OutlinedButton(onClick = onOpenLanguages, shape = CircleShape) {
+                        Text("Languages", fontSize = 12.5.sp)
+                    }
+                }
+            }
+        }
     }
 }

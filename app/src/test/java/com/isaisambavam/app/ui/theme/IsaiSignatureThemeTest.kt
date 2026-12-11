@@ -32,12 +32,23 @@ class IsaiSignatureThemeTest {
     }
 
     @Test
-    fun themeModeIdentifiesSignaturePresetsWithoutBreakingExistingModes() {
-        assertFalse(ThemeMode.SYSTEM.isSignature)
-        assertFalse(ThemeMode.LIGHT.isSignature)
-        assertFalse(ThemeMode.DARK.isSignature)
+    fun exactlyFourThemeModesExistAndMigrateSafely() {
+        assertEquals(
+            listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.AMOLED, ThemeMode.SYSTEM),
+            ThemeMode.entries,
+        )
+        assertTrue(ThemeMode.LIGHT.isSignature)
+        assertTrue(ThemeMode.DARK.isSignature)
+        assertTrue(ThemeMode.SYSTEM.isSignature)
         assertFalse(ThemeMode.AMOLED.isSignature)
-        assertTrue(ThemeMode.ISAI_SIGNATURE_LIGHT.isSignature)
-        assertTrue(ThemeMode.ISAI_SIGNATURE_DARK.isSignature)
+
+        assertEquals(ThemeMode.LIGHT, ThemeMode.migrate("LIGHT"))
+        assertEquals(ThemeMode.LIGHT, ThemeMode.migrate("ISAI_SIGNATURE_LIGHT"))
+        assertEquals(ThemeMode.DARK, ThemeMode.migrate("DARK"))
+        assertEquals(ThemeMode.DARK, ThemeMode.migrate("ISAI_SIGNATURE_DARK"))
+        assertEquals(ThemeMode.AMOLED, ThemeMode.migrate("AMOLED"))
+        assertEquals(ThemeMode.SYSTEM, ThemeMode.migrate("SYSTEM"))
+        assertEquals(ThemeMode.SYSTEM, ThemeMode.migrate("UNKNOWN_VALUE"))
+        assertEquals(ThemeMode.SYSTEM, ThemeMode.migrate(null))
     }
 }

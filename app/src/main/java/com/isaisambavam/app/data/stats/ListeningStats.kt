@@ -133,7 +133,13 @@ object ListeningStats {
      * watching the track rather than here — see [ListeningRecorder], which holds
      * the same threshold the scrobbler uses.
      */
-    fun record(song: Song, playedMs: Long, countsAsPlay: Boolean) {
+    fun record(
+        song: Song,
+        playedMs: Long,
+        countsAsPlay: Boolean,
+        releaseYear: Int? = null,
+        languageCode: String? = null,
+    ) {
         if (!ready) return
         if (playedMs <= 0 && !countsAsPlay) return
         if (song.videoId.isBlank()) return
@@ -151,17 +157,18 @@ object ListeningStats {
                     albumId = song.albumId,
                     artistId = song.artistId,
                     art = song.thumbnailUrl,
+                    releaseYear = releaseYear,
+                    lang = languageCode,
                 )
             }
             track.ms += playedMs
             track.last = now
-            // Filled in as it becomes known: a track queued from search reaches
-            // the player with no album, and the lookup that finds one lands
-            // while it is already playing. The entry was created without it.
             if (track.album == null) track.album = song.albumName
             if (track.albumId == null) track.albumId = song.albumId
             if (track.artistId == null) track.artistId = song.artistId
             if (track.art == null) track.art = song.thumbnailUrl
+            if (track.releaseYear == null && releaseYear != null) track.releaseYear = releaseYear
+            if (track.lang == null && languageCode != null) track.lang = languageCode
             if (countsAsPlay) track.plays++
 
             // Day-level sub-bucket for the track.
@@ -361,6 +368,72 @@ object ListeningStats {
         merged.toSummary(period, today).also {
             cached = Cached(period, version, facts, today, it)
         }
+    }
+
+    /**
+     * Merged per-track stats for [period], enriched with cached validated release years and languages.
+     */
+    suspend fun trackEntriesForPeriod(period: ReplayPeriod): List<TrackEntry> = withContext(Dispatchers.IO) {
+        if (!ready) return@withContext emptyList()
+        flushAndAwait()
+        val today = LocalDate.now()
+        val merged = MergedBucket()
+        fun monthBuckets(month: YearMonth): List<StoredBucket> =
+            listOfNotNull(read(month.toString())) + PeerListening.buckets(month.toString())
+        when {
+            period.needsDayFilter() -> {
+                val range = period.range(today)!!
+                allMonths().filter { month ->
+                    val start = month.atDay(1)
+                    val end = month.atEndOfMonth()
+                    !(end < range.first || start > range.second)
+                }.forEach { month -> monthBuckets(month).forEach { bucket -> merged.add(bucket, range) } }
+            }
+            else -> {
+                allMonths().filter { period.covers(it, today) }
+                    .forEach { month -> monthBuckets(month).forEach(merged::add) }
+            }
+        }
+        val weekRange = if (period.needsDayFilter()) period.range(today) else null
+        merged.tracks.values.mapNotNull { entry ->
+            val (ms, plays) = if (weekRange != null) entry.weekRange(weekRange) else (entry.ms to entry.plays)
+            if (ms <= 0L && plays <= 0) return@mapNotNull null
+            entry.copy(
+                ms = ms,
+                plays = plays,
+                releaseYear = entry.releaseYear ?: com.isaisambavam.app.data.personal.TrackMetadataEnricher.cachedYear(entry.id),
+                lang = entry.lang ?: com.isaisambavam.app.data.personal.TrackMetadataEnricher.cachedLanguageCode(entry.id),
+            )
+        }
+    }
+
+    fun updateTrackMetadata(videoId: String, releaseYear: Int?, languageCode: String?) {
+        if (!ready || videoId.isBlank()) return
+        synchronized(lock) {
+            val entry = open?.tracks?.get(videoId) ?: return
+            var changed = false
+            if (entry.releaseYear == null && releaseYear != null) {
+                entry.releaseYear = releaseYear
+                changed = true
+            }
+            if (entry.lang == null && languageCode != null) {
+                entry.lang = languageCode
+                changed = true
+            }
+            if (changed) dirty = true
+        }
+    }
+
+    suspend fun clearAll() = withContext(Dispatchers.IO) {
+        if (!ready) return@withContext
+        synchronized(lock) {
+            open = null
+            dirty = false
+            cached = null
+            version++
+            directory.listFiles()?.forEach { it.delete() }
+        }
+        com.isaisambavam.app.data.personal.TrackMetadataEnricher.clearCache()
     }
 
     /**
@@ -1022,6 +1095,8 @@ data class TrackEntry(
     var ms: Long = 0L,
     var plays: Int = 0,
     var last: Long = 0L,
+    var releaseYear: Int? = null,
+    var lang: String? = null,
     /** Per-day breakdown for weekly queries. Key: "YYYY-MM-DD". */
     var days: MutableMap<String, DayStats> = mutableMapOf(),
 ) {
@@ -1033,6 +1108,8 @@ data class TrackEntry(
         if (albumId == null) albumId = other.albumId
         if (artistId == null) artistId = other.artistId
         if (art == null) art = other.art
+        if (releaseYear == null) releaseYear = other.releaseYear
+        if (lang == null) lang = other.lang
         // Merge per-day sub-buckets.
         if (other.days.isNotEmpty()) {
             other.days.forEach { (dateKey, stats) ->

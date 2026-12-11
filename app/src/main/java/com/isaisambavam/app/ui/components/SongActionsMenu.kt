@@ -68,6 +68,10 @@ import com.isaisambavam.app.download.DownloadState
 import com.isaisambavam.app.download.Downloads
 import com.isaisambavam.app.playback.SleepTimer
 import com.isaisambavam.app.data.settings.AppSettings
+import com.isaisambavam.app.data.personal.MusicLanguage
+import com.isaisambavam.app.data.personal.MusicLanguageClassifier
+import com.isaisambavam.app.data.personal.PersonalProfileStore
+import com.isaisambavam.app.data.stats.ListeningStats
 import com.isaisambavam.app.ui.components.thumbnailBorder
 import com.isaisambavam.app.ui.theme.ArtworkPalette
 import kotlinx.coroutines.delay
@@ -190,6 +194,22 @@ fun SongActionsMenu(
 ) {
     var showingSongInfo by remember(song.videoId) { mutableStateOf(false) }
     var pickingSleepTimer by remember { mutableStateOf(false) }
+    var pickingSongLanguage by remember { mutableStateOf(false) }
+    val menuScope = rememberCoroutineScope()
+    val profileState by PersonalProfileStore.state.collectAsStateWithLifecycle()
+    val detectedLanguage = remember(
+        song.videoId,
+        song.title,
+        song.artist,
+        profileState.trackLanguageOverrides,
+    ) {
+        MusicLanguageClassifier.classify(
+            title = song.title,
+            artist = song.artist,
+            videoId = song.videoId,
+            overrides = profileState.trackLanguageOverrides,
+        )
+    }
     // A menu has no pages to swap, so Song Info opens as a dialog.
     if (showingSongInfo) SongInfoDialog(song) { showingSongInfo = false }
     // Neutral rather than the sleeve's colours: the panel floats over the page
@@ -383,6 +403,14 @@ fun SongActionsMenu(
         ActionRow(SfIcons.Info, stringResource(R.string.song_info), accent = palette.accent) {
             showingSongInfo = true
         }
+        ActionRow(
+            icon = SfIcons.Language,
+            label = "Song language",
+            value = detectedLanguage.language?.englishName ?: "Unknown",
+            accent = palette.accent,
+        ) {
+            pickingSongLanguage = true
+        }
 
         // The player's own: about the track playing right now rather than
         // about the song as a thing in a library.
@@ -430,6 +458,28 @@ fun SongActionsMenu(
             // the picker in place.
             if (pickingSleepTimer) {
                 SleepTimerPicker(palette = palette, onBack = { pickingSleepTimer = false })
+            } else if (pickingSongLanguage) {
+                SongLanguagePicker(
+                    palette = palette,
+                    currentOverride = profileState.trackLanguageOverrides[song.videoId],
+                    detectedLabel = detectedLanguage.language?.englishName ?: "Unknown",
+                    onSelect = { selected ->
+                        PersonalProfileStore.setTrackLanguageOverride(song.videoId, selected)
+                        menuScope.launch {
+                            ListeningStats.updateTrackMetadata(
+                                videoId = song.videoId,
+                                releaseYear = null,
+                                languageCode = selected?.code ?: MusicLanguageClassifier.classify(
+                                    title = song.title,
+                                    artist = song.artist,
+                                    videoId = song.videoId,
+                                ).language?.code,
+                            )
+                        }
+                        pickingSongLanguage = false
+                    },
+                    onBack = { pickingSongLanguage = false },
+                )
             } else {
                 rows()
             }
@@ -600,6 +650,40 @@ private fun WebDavUploadRow(
             accent = palette.accent,
             onClick = onUpload,
         )
+    }
+}
+
+@Composable
+private fun SongLanguagePicker(
+    palette: ArtworkPalette,
+    currentOverride: MusicLanguage?,
+    detectedLabel: String,
+    onSelect: (MusicLanguage?) -> Unit,
+    onBack: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        SleepTimerHeader(
+            title = "Song language",
+            subtitle = if (currentOverride != null) {
+                "Manual: ${currentOverride.englishName}"
+            } else {
+                "Auto-detected: $detectedLabel"
+            },
+            onBack = onBack,
+        )
+        HorizontalDivider(thickness = 0.5.dp, color = palette.divider)
+        SleepOption(
+            label = "Auto detect ($detectedLabel)",
+            selected = currentOverride == null,
+            accent = palette.accent,
+        ) { onSelect(null) }
+        MusicLanguage.entries.forEach { lang ->
+            SleepOption(
+                label = lang.displayPair,
+                selected = currentOverride == lang,
+                accent = palette.accent,
+            ) { onSelect(lang) }
+        }
     }
 }
 

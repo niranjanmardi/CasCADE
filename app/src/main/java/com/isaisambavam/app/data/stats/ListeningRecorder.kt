@@ -58,6 +58,7 @@ object ListeningRecorder {
      */
     @Synchronized
     fun onSample(song: Song, durationMs: Long) {
+        if (!com.isaisambavam.app.data.personal.PersonalProfileStore.analyticsEnabled) return
         val now = System.currentTimeMillis()
         if (song.videoId != currentId) {
             // A new track anchors the clock and contributes nothing yet — see
@@ -82,7 +83,17 @@ object ListeningRecorder {
         val counts = !playCounted && playedThisTrack >= threshold
         if (counts) playCounted = true
 
-        ListeningStats.record(enriched(song), step, counts)
+        val enrichedSong = enriched(song)
+        com.isaisambavam.app.data.personal.TrackMetadataEnricher.enrichAsync(enrichedSong) { year, lang ->
+            ListeningStats.updateTrackMetadata(enrichedSong.videoId, year, lang)
+        }
+        ListeningStats.record(
+            song = enrichedSong,
+            playedMs = step,
+            countsAsPlay = counts,
+            releaseYear = com.isaisambavam.app.data.personal.TrackMetadataEnricher.cachedYear(enrichedSong.videoId),
+            languageCode = com.isaisambavam.app.data.personal.TrackMetadataEnricher.cachedLanguageCode(enrichedSong.videoId),
+        )
 
         if (++samplesSinceFlush >= FLUSH_EVERY) {
             samplesSinceFlush = 0

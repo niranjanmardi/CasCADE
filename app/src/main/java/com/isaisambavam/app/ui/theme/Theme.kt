@@ -22,20 +22,6 @@ import com.isaisambavam.app.data.settings.AppFont
 // ISAI Sambavam's signature crimson-rose accent used across highlights and badges.
 val AccentRed = Color(0xFFFA2D48)
 
-private val DarkColors = darkColorScheme(
-    primary = Color.White,
-    onPrimary = Color.Black,
-    secondary = AccentRed,
-    onSecondary = Color.White,
-    background = Color(0xFF0D0D12),
-    onBackground = Color.White,
-    surface = Color(0xFF15151E),
-    onSurface = Color.White,
-    surfaceVariant = Color(0xFF20202C),
-    onSurfaceVariant = Color(0xFF9898A6),
-    outline = Color(0xFF2E2E3D),
-)
-
 private val AmoledColors = darkColorScheme(
     primary = Color.White,
     onPrimary = Color.Black,
@@ -48,20 +34,6 @@ private val AmoledColors = darkColorScheme(
     surfaceVariant = Color(0xFF141418),
     onSurfaceVariant = Color(0xFF8E8E93),
     outline = Color(0xFF222228),
-)
-
-private val LightColors = lightColorScheme(
-    primary = Color(0xFF111116),
-    onPrimary = Color.White,
-    secondary = Color(0xFFE11D48),
-    onSecondary = Color.White,
-    background = Color(0xFFFAFAFC),
-    onBackground = Color(0xFF111116),
-    surface = Color.White,
-    onSurface = Color(0xFF111116),
-    surfaceVariant = Color(0xFFF1F1F6),
-    onSurfaceVariant = Color(0xFF6B6B76),
-    outline = Color(0xFFE4E4EC),
 )
 
 /**
@@ -164,11 +136,9 @@ fun ISAISambavamTheme(
     content: @Composable () -> Unit,
 ) {
     val colors = when {
-        signature && darkTheme -> IsaiSignatureDarkColors
-        signature -> IsaiSignatureLightColors
-        darkTheme && amoled -> AmoledColors
-        darkTheme -> DarkColors
-        else -> LightColors
+        amoled && darkTheme -> AmoledColors
+        darkTheme -> IsaiSignatureDarkColors
+        else -> IsaiSignatureLightColors
     }
     MaterialTheme(
         colorScheme = colors,

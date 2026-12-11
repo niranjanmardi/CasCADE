@@ -170,6 +170,38 @@ internal object MediaWidgetArt {
     private fun circleKey(key: String, sizePx: Int) = "circle|$key|$sizePx"
 
     /**
+     * The cover cut to a [sizePx] rounded square ([cornerRadiusPx]), for the
+     * Liquid Glass 4×1 widget.
+     */
+    suspend fun roundedSquare(
+        context: Context,
+        artworkUrl: String?,
+        sizePx: Int,
+        cornerRadiusPx: Float,
+        key: String,
+    ): Bitmap? {
+        peekRoundedSquare(key, sizePx, cornerRadiusPx)?.let { return it }
+        if (isCoolingOff(key)) return null
+        val cover = loadArtwork(context, artworkUrl, sizePx)
+        if (cover == null) {
+            if (!artworkUrl.isNullOrBlank()) failures[key] = SystemClock.elapsedRealtime()
+            return null
+        }
+        val square = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        Canvas(square).fillCentreCropped(cover)
+        val rounded = square.withRoundedCorners(cornerRadiusPx)
+        square.recycle()
+        composites.put(roundedSquareKey(key, sizePx, cornerRadiusPx), rounded)
+        return rounded
+    }
+
+    fun peekRoundedSquare(key: String, sizePx: Int, cornerRadiusPx: Float): Bitmap? =
+        composites[roundedSquareKey(key, sizePx, cornerRadiusPx)]?.takeIf { !it.isRecycled }
+
+    private fun roundedSquareKey(key: String, sizePx: Int, cornerRadiusPx: Float) =
+        "rounded|$key|$sizePx|${cornerRadiusPx.roundToInt()}"
+
+    /**
      * The 4×1 widget's body: the cover filling a [widthPx] × [heightPx] capsule,
      * blurred until only its colours are left and darkened just enough for white
      * text — the backdrop the player's lyrics and queue stand on

@@ -157,6 +157,13 @@ import com.isaisambavam.app.data.model.withoutVideos
 import com.isaisambavam.app.data.model.UserPlaylist
 import com.isaisambavam.app.data.model.EntityType
 import com.isaisambavam.app.data.model.SearchHistoryEntity
+import com.isaisambavam.app.data.personal.PersonalProfileStore
+import com.isaisambavam.app.data.personal.RecommendationLanguageMode
+import com.isaisambavam.app.data.stats.ListeningStats
+import com.isaisambavam.app.data.stats.ReplayPeriod
+import com.isaisambavam.app.ui.screens.MusicLanguagesScreen
+import com.isaisambavam.app.ui.screens.PersonalProfileScreen
+import com.isaisambavam.app.ui.wrapped.IsaiWrappedScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
@@ -466,13 +473,14 @@ class MainActivity : AppCompatActivity() {
             LaunchedEffect(highPerformance, performanceRefreshRate, composeView) {
                 applyPerformanceMode(highPerformance, performanceRefreshRate, composeView)
             }
+            val systemDark = isSystemInDarkTheme()
             val darkTheme = when (theme) {
-                ThemeMode.SYSTEM -> isSystemInDarkTheme()
-                ThemeMode.LIGHT, ThemeMode.ISAI_SIGNATURE_LIGHT -> false
-                ThemeMode.DARK, ThemeMode.AMOLED, ThemeMode.ISAI_SIGNATURE_DARK -> true
+                ThemeMode.SYSTEM -> systemDark
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK, ThemeMode.AMOLED -> true
             }
             val amoledTheme = theme == ThemeMode.AMOLED
-            val signatureTheme = theme.isSignature
+            val signatureTheme = theme != ThemeMode.AMOLED
             ISAISambavamTheme(
                 darkTheme = darkTheme,
                 amoled = amoledTheme,
@@ -900,11 +908,22 @@ private fun ISAISambavamApp(
     // The modal player owns light status glyphs and its own contrast scrim.
     // Every other surface follows the theme; Replay's page and stories remain
     // dark artwork either way. So is the welcome, drawn over all of it.
-    val onboardingComplete by AppSettings.onboardingComplete.collectAsStateWithLifecycle()
+    val personalProfile by PersonalProfileStore.state.collectAsStateWithLifecycle()
+    val homeStrictFilterEmpty by viewModel.homeStrictFilterEmpty.collectAsStateWithLifecycle()
+    val showWrappedHomePromo by produceState(initialValue = false, personalProfile.analyticsEnabled) {
+        value = kotlinx.coroutines.withContext(Dispatchers.IO) {
+            runCatching {
+                val stats = ListeningStats.summary(ReplayPeriod.ALL_TIME)
+                stats.songs.isNotEmpty()
+            }.getOrDefault(false)
+        }
+    }
+    var showCinematicIntroFromSettings by rememberSaveable { mutableStateOf(false) }
+    val showOnboardingOverlay = !personalProfile.onboardingCompleted || showCinematicIntroFromSettings
     // Held through the slide away as well, so the glyphs don't turn dark over
     // the mesh while it is still on its way off the screen.
-    val onboardingShown = remember { MutableTransitionState(!onboardingComplete) }
-    onboardingShown.targetState = !onboardingComplete
+    val onboardingShown = remember { MutableTransitionState(showOnboardingOverlay) }
+    onboardingShown.targetState = showOnboardingOverlay
     val onboardingVisible = onboardingShown.currentState || onboardingShown.targetState
 
     // ---- Navigation ----
@@ -3077,7 +3096,15 @@ private fun ISAISambavamApp(
         Row(
             Modifier
                 .fillMaxSize()
-                .snapshotBackdropSource(pageBackdrop, floor = MaterialTheme.colorScheme.background),
+                .snapshotBackdropSource(pageBackdrop, floor = MaterialTheme.colorScheme.background)
+                .drawBehind {
+                    if (isSignatureTheme) {
+                        drawIsaiSignatureBackdrop(
+                            darkTheme = darkTheme,
+                            gradientEnabled = isaiGradientBackground,
+                        )
+                    }
+                },
         ) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 AnimatedContent(
@@ -3125,6 +3152,7 @@ private fun ISAISambavamApp(
                         }
                     },
                     modifier = Modifier
+                        .fillMaxSize()
                         .hazeSource(hazeState)
                         .then(
                             if (glassActive) {
@@ -3147,15 +3175,7 @@ private fun ISAISambavamApp(
                             } else {
                                 Modifier
                             },
-                        )
-                        .drawBehind {
-                            if (isSignatureTheme) {
-                                drawIsaiSignatureBackdrop(
-                                    darkTheme = darkTheme,
-                                    gradientEnabled = isaiGradientBackground,
-                                )
-                            }
-                        },
+                        ),
                     label = "content",
                 ) { destination ->
                     // Every branch below reads `destination` rather than the
@@ -3310,6 +3330,22 @@ private fun ISAISambavamApp(
                                 onCleared = { navigator.pop() },
                                 contentPadding = listPadding,
                             )
+                        } else if (pageRoute == AppRoute.PersonalProfile) {
+                            PersonalProfileScreen(
+                                contentPadding = listPadding,
+                                onOpenLanguages = { navigator.push(AppRoute.MusicLanguages) },
+                                onOpenWrapped = { navigator.push(AppRoute.IsaiWrapped) },
+                                onLaunchCinematicIntro = {
+                                    showCinematicIntroFromSettings = true
+                                },
+                            )
+                        } else if (pageRoute == AppRoute.MusicLanguages) {
+                            MusicLanguagesScreen(contentPadding = listPadding)
+                        } else if (pageRoute == AppRoute.IsaiWrapped) {
+                            IsaiWrappedScreen(
+                                contentPadding = listPadding,
+                                onOpenLanguagePrefs = { navigator.push(AppRoute.MusicLanguages) },
+                            )
                         } else if (pageRoute == AppRoute.WearOs) {
                             WearOsScreen(contentPadding = listPadding)
                         } else if (pageRoute == AppRoute.DriveBackup) {
@@ -3392,6 +3428,9 @@ private fun ISAISambavamApp(
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
                                 onConfirmFixedVolume = { confirmFixedVolume = true },
                                 contentPadding = listPadding,
+                                onOpenPersonalProfile = { navigator.push(AppRoute.PersonalProfile) },
+                                onOpenMusicLanguages = { navigator.push(AppRoute.MusicLanguages) },
+                                onOpenIsaiWrapped = { navigator.push(AppRoute.IsaiWrapped) },
                             )
                         } else if (page != null) {
                             // Local Music, Downloads and the other device folders are
@@ -3685,6 +3724,22 @@ private fun ISAISambavamApp(
                                 // Nothing on Home is seen while the greeting covers it.
                                 artworkMotion = artworkMotion,
                                 replayYear = replayYearBadge,
+                                personalGreetingPrimary = PersonalProfileStore.greetingForHome(personalProfile).first,
+                                personalGreetingSecondary = PersonalProfileStore.greetingForHome(personalProfile).second,
+                                profileInitials = personalProfile.initials,
+                                onProfileClick = { navigator.push(AppRoute.PersonalProfile) },
+                                languageSummaryLabel = if (personalProfile.recommendationMode == RecommendationLanguageMode.ALL) {
+                                    "All Languages"
+                                } else {
+                                    personalProfile.preferredLanguages.take(2).joinToString(" · ") { it.englishName }
+                                        .ifBlank { "Languages" }
+                                },
+                                onLanguageShortcutClick = { navigator.push(AppRoute.MusicLanguages) },
+                                showWrappedPromo = showWrappedHomePromo,
+                                onWrappedPromoClick = { navigator.push(AppRoute.IsaiWrapped) },
+                                strictLanguageFilterEmpty = homeStrictFilterEmpty,
+                                onUsePreferredLanguages = viewModel::switchToPreferredLanguageMode,
+                                onIncludeUnknownLanguages = viewModel::enableIncludeUnknownLanguages,
                                 onTopPickLongPress = { pick ->
                                     pick.browseId?.let { browseId ->
                                         onShelfLongPress(
@@ -4022,7 +4077,7 @@ private fun ISAISambavamApp(
                 val chromePageColor = when {
                     isDetailVisible -> detailPalette.background
                     isSignatureTheme && isaiGradientBackground ->
-                        MaterialTheme.colorScheme.background.copy(alpha = 0.72f)
+                        MaterialTheme.colorScheme.background.copy(alpha = 0.50f)
                     else -> MaterialTheme.colorScheme.background
                 }
                 // Apple's scroll edge: what passes up under the status bar and the
@@ -4098,6 +4153,9 @@ private fun ISAISambavamApp(
                         is AppRoute.SettingsChoice -> stringResource(route.choice.title)
                         AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
                         AppRoute.Replay -> stringResource(R.string.replay)
+                        AppRoute.PersonalProfile -> "Personal Profile"
+                        AppRoute.MusicLanguages -> "Music Languages"
+                        AppRoute.IsaiWrapped -> "ISAI Wrapped"
                         null -> when {
                             detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
                             detail != null -> detail.title
@@ -5731,13 +5789,17 @@ private fun ISAISambavamApp(
             ) { it },
         ) {
             OnboardingScreen(
-                signedIn = signedIn,
-                initialName = remember {
-                    ListenTogether.nickname().ifBlank { account?.name.orEmpty() }
+                onFinish = {
+                    AppSettings.setOnboardingComplete()
+                    showCinematicIntroFromSettings = false
+                },
+                onDismiss = if (showCinematicIntroFromSettings) {
+                    { showCinematicIntroFromSettings = false }
+                } else {
+                    null
                 },
                 onNameChosen = ListenTogether::setNickname,
-                onSignIn = { webSession = WebSessionMode.SIGN_IN },
-                onFinish = AppSettings::setOnboardingComplete,
+                active = !splashVisible,
             )
         }
 

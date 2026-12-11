@@ -160,6 +160,8 @@ import com.isaisambavam.app.data.LocalMediaRepository
 import com.isaisambavam.app.data.NerdStats
 import com.isaisambavam.app.data.scrobbling.LastFM
 import com.isaisambavam.app.data.listentogether.ListenTogether
+import com.isaisambavam.app.data.personal.PersonalProfileStore
+import com.isaisambavam.app.data.personal.RecommendationLanguageMode
 import com.isaisambavam.app.data.settings.AppSettings
 import com.isaisambavam.app.data.settings.OutputPcmMode
 import com.isaisambavam.app.data.settings.BitPerfectMode
@@ -230,6 +232,9 @@ fun SettingsScreen(
     onOpenSection: (SettingsCategory) -> Unit = {},
     /** Opens a choice with more options than its row can show, as a page. */
     onOpenChoice: (SettingsChoiceKind) -> Unit = {},
+    onOpenPersonalProfile: () -> Unit = {},
+    onOpenMusicLanguages: () -> Unit = {},
+    onOpenIsaiWrapped: () -> Unit = {},
 ) {
     val context = LocalContext.current
 
@@ -346,6 +351,7 @@ fun SettingsScreen(
     // Read here so the row can say "In a party · ABC123" rather than making
     // somebody open the screen to find out whether they are still in one.
     val party by ListenTogether.state.collectAsStateWithLifecycle()
+    val personalProfile by PersonalProfileStore.state.collectAsStateWithLifecycle()
 
     // Filters the rows below — see [SettingsSearch]. Blank shows everything,
     // exactly as if the field weren't there.
@@ -459,7 +465,7 @@ fun SettingsScreen(
 
     Column(
         modifier = modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .verticalScroll(scrollState)
             .padding(contentPadding),
     ) {
@@ -472,6 +478,46 @@ fun SettingsScreen(
                 placeholder = stringResource(R.string.settings_search_hint),
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
             )
+
+            SearchableSettingsGroup(search, header = "Your Experience") {
+                val profileName = personalProfile.displayName.ifBlank { "Create local profile" }
+                row("Personal Profile", profileName, "profile", "age", "name", "privacy") {
+                    SettingsRow(
+                        icon = SfIcons.Person,
+                        title = "Personal Profile",
+                        subtitle = if (personalProfile.hasProfile) {
+                            buildString {
+                                append(profileName)
+                                personalProfile.age?.let { append(" · Age $it") }
+                            }
+                        } else {
+                            "Set name & optional age locally"
+                        },
+                        onClick = onOpenPersonalProfile,
+                    )
+                }
+                val langSummary = if (personalProfile.recommendationMode == RecommendationLanguageMode.ALL) {
+                    "All Languages"
+                } else {
+                    personalProfile.preferredLanguages.joinToString(", ") { it.englishName }.ifBlank { "All Languages" }
+                }
+                row("Music Languages", langSummary, "tamil", "hindi", "language", "recommendations") {
+                    SettingsRow(
+                        icon = SfIcons.Language,
+                        title = "Music Languages",
+                        subtitle = langSummary,
+                        onClick = onOpenMusicLanguages,
+                    )
+                }
+                row("ISAI Wrapped", "Music Age", "wrapped", "story", "stats", "share") {
+                    SettingsRow(
+                        icon = SfIcons.AutoAwesome,
+                        title = "ISAI Wrapped",
+                        subtitle = "Music Age, Era Personality & Story",
+                        onClick = onOpenIsaiWrapped,
+                    )
+                }
+            }
 
             SearchableSettingsGroup(search) {
                 val scrobblingTitle = stringResource(R.string.scrobbling)
@@ -1112,7 +1158,7 @@ fun SettingsScreen(
                     onClick = { onOpenChoice(SettingsChoiceKind.THEME) },
                 )
             }
-            if (theme.isSignature) {
+            if (theme != ThemeMode.AMOLED) {
                 val gradientBgTitle = stringResource(R.string.isai_gradient_background)
                 row(gradientBgTitle, "gradient", "background", "isai signature") {
                     SettingsRow(
@@ -1631,6 +1677,44 @@ fun SettingsScreen(
         }
 
         if (shows(SettingsCategory.YOUR_DATA)) SearchableSettingsGroup(search, header = stringResource(R.string.your_data)) {
+            row("ISAI Wrapped", "music age", "wrapped", "story", "stats") {
+                SettingsRow(
+                    icon = SfIcons.AutoAwesome,
+                    title = "ISAI Wrapped",
+                    subtitle = "Music Age, Listening Era & Story",
+                    onClick = onOpenIsaiWrapped,
+                )
+            }
+            row("Personal Profile & Privacy", "profile", "analytics", "privacy") {
+                SettingsRow(
+                    icon = SfIcons.Person,
+                    title = "Personal Profile",
+                    subtitle = "Manage local profile, analytics & data",
+                    onClick = onOpenPersonalProfile,
+                )
+            }
+            row("Music Languages", "language", "recommendations", "tamil") {
+                SettingsRow(
+                    icon = SfIcons.Language,
+                    title = "Music Languages",
+                    subtitle = "Customize recommendation languages",
+                    onClick = onOpenMusicLanguages,
+                )
+            }
+            row("Listening Analytics", "analytics", "privacy", "wrapped") {
+                SettingsRow(
+                    icon = SfIcons.BarChart,
+                    title = "Listening Analytics",
+                    subtitle = "Record local playback stats for ISAI Wrapped",
+                    trailing = {
+                        IosSwitch(
+                            checked = personalProfile.analyticsEnabled,
+                            onCheckedChange = PersonalProfileStore::setAnalyticsEnabled,
+                        )
+                    },
+                    onClick = { PersonalProfileStore.setAnalyticsEnabled(!personalProfile.analyticsEnabled) },
+                )
+            }
             val replayTitle = stringResource(R.string.replay)
             row(replayTitle, "stats", "history", "wrapped") {
                 SettingsRow(
@@ -2224,24 +2308,20 @@ private fun DownloadQuality.localizedLabel(): String = stringResource(
 @Composable
 private fun ThemeMode.localizedLabel(): String = stringResource(
     when (this) {
-        ThemeMode.SYSTEM -> R.string.system
         ThemeMode.LIGHT -> R.string.light
         ThemeMode.DARK -> R.string.dark
         ThemeMode.AMOLED -> R.string.amoled
-        ThemeMode.ISAI_SIGNATURE_LIGHT -> R.string.theme_isai_signature_light
-        ThemeMode.ISAI_SIGNATURE_DARK -> R.string.theme_isai_signature_dark
+        ThemeMode.SYSTEM -> R.string.system
     },
 )
 
 @Composable
 private fun ThemeMode.description(): String = stringResource(
     when (this) {
-        ThemeMode.SYSTEM -> R.string.theme_system_subtitle
-        ThemeMode.LIGHT -> R.string.theme_light_subtitle
-        ThemeMode.DARK -> R.string.theme_dark_subtitle
+        ThemeMode.LIGHT -> R.string.theme_isai_signature_light_subtitle
+        ThemeMode.DARK -> R.string.theme_isai_signature_dark_subtitle
         ThemeMode.AMOLED -> R.string.theme_amoled_subtitle
-        ThemeMode.ISAI_SIGNATURE_LIGHT -> R.string.theme_isai_signature_light_subtitle
-        ThemeMode.ISAI_SIGNATURE_DARK -> R.string.theme_isai_signature_dark_subtitle
+        ThemeMode.SYSTEM -> R.string.theme_system_subtitle
     },
 )
 
@@ -3131,7 +3211,7 @@ fun SettingsChoicePage(
 ) {
     Column(
         modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(contentPadding),
     ) {

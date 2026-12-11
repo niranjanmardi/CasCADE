@@ -129,16 +129,24 @@ enum class DownloadQuality(
 }
 
 enum class ThemeMode(val label: String) {
-    SYSTEM("System"),
     LIGHT("Light"),
     DARK("Dark"),
     AMOLED("AMOLED"),
-    ISAI_SIGNATURE_LIGHT("ISAI Signature Light"),
-    ISAI_SIGNATURE_DARK("ISAI Signature Dark"),
+    SYSTEM("System"),
     ;
 
     val isSignature: Boolean
-        get() = this == ISAI_SIGNATURE_LIGHT || this == ISAI_SIGNATURE_DARK
+        get() = this != AMOLED
+
+    companion object {
+        fun migrate(raw: String?): ThemeMode = when (raw?.trim()?.uppercase()) {
+            "LIGHT", "ISAI_SIGNATURE_LIGHT" -> LIGHT
+            "DARK", "ISAI_SIGNATURE_DARK" -> DARK
+            "AMOLED" -> AMOLED
+            "SYSTEM" -> SYSTEM
+            else -> SYSTEM
+        }
+    }
 }
 
 enum class SplashMode {
@@ -459,7 +467,7 @@ object AppSettings {
     val equalizerPreset = MutableStateFlow(EqualizerPreset.FLAT)
 
     val playbackSpeed = MutableStateFlow(1.0f)
-    val themeMode = MutableStateFlow(ThemeMode.DARK)
+    val themeMode = MutableStateFlow(ThemeMode.SYSTEM)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
 
     /** Keep playing similar music once the queue runs out. */
@@ -1118,9 +1126,12 @@ object AppSettings {
         equalizerBands.value = readEqualizerBands()
         equalizerPreset.value = EqualizerPreset.matching(equalizerBands.value)
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
-        themeMode.value = runCatching {
-            ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
-        }.getOrDefault(ThemeMode.DARK)
+        val storedThemeRaw = prefs.getString(KEY_THEME, null)
+        val migratedTheme = if (storedThemeRaw == null) ThemeMode.SYSTEM else ThemeMode.migrate(storedThemeRaw)
+        themeMode.value = migratedTheme
+        if (storedThemeRaw != null && storedThemeRaw != migratedTheme.name) {
+            prefs.edit().putString(KEY_THEME, migratedTheme.name).apply()
+        }
         appFont.value = runCatching {
             AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
         }.getOrDefault(AppFont.DEFAULT)
