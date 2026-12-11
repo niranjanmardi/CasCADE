@@ -4,10 +4,10 @@
 
 ISAISambavam ships often, so only the latest release gets security fixes. If you're on an older build, update from the [Releases](https://github.com/niranjanmardi/ISAISambavam/releases) page before reporting.
 
-| Version | Supported |
-|---|---|
-| Latest release | Yes |
-| Older releases | No |
+| Version             | Supported   |
+| ------------------- | ----------- |
+| Latest release      | Yes         |
+| Older releases      | No          |
 | Beta and dev builds | Best effort |
 
 ## Reporting a vulnerability

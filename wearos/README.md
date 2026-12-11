@@ -64,4 +64,4 @@ change on), from the same flavor and signed with the same key.
 
 Debug builds are shrunk and non-debuggable, because an un-R8'd, debuggable
 Compose app is noticeably slower on a watch CPU. To get a debugger back, pass
-`-Pbitchord.wearDebuggable=true`.
+`-Pisaisambavam.wearDebuggable=true`.

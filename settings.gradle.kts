@@ -15,7 +15,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ISAISambavam"
+rootProject.name = "isai-sambavam"
 include(":shared")
 include(":sharedUi")
 include(":desktopApp")

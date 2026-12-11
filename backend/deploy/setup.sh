@@ -41,7 +41,7 @@ install -d -o bitchord -g bitchord /opt/bitchord-jam
 chown bitchord:bitchord /opt/bitchord-jam/server
 
 echo "== service"
-install -m 644 "$BACKEND_DIR/deploy/bitchord-jam.service" /etc/systemd/system/bitchord-jam.service
+install -m 644 "$BACKEND_DIR/deploy/isaisambavam-jam.service" /etc/systemd/system/bitchord-jam.service
 systemctl daemon-reload
 systemctl enable bitchord-jam
 systemctl restart bitchord-jam

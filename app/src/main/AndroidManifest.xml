@@ -69,7 +69,7 @@
         tools:node="remove" />
 
     <application
-        android:name=".BitChordApplication"
+        android:name=".ISAISambavamApplication"
         android:allowBackup="true"
         android:appCategory="audio"
         android:usesCleartextTraffic="false"
@@ -237,11 +237,14 @@
                     android:pathPattern="/invite/......" />
             </intent-filter>
 
-            <!-- Custom scheme for Listen Together invites on custom server deployments. -->
+            <!-- Custom scheme for Listen Together invites (ISAISambavam primary + legacy bitchord:// compat). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="isaisambavam"
+                    android:host="party" />
                 <data
                     android:scheme="bitchord"
                     android:host="party" />
@@ -628,7 +631,7 @@
                 <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
                 <data
                     android:host="*"
-                    android:pathPrefix="/bitchord/command"
+                    android:pathPrefix="/isaisambavam/command"
                     android:scheme="wear" />
             </intent-filter>
             <!-- The watch's player reading a track through the phone. -->
@@ -636,7 +639,7 @@
                 <action android:name="com.google.android.gms.wearable.CHANNEL_EVENT" />
                 <data
                     android:host="*"
-                    android:pathPrefix="/bitchord/stream"
+                    android:pathPrefix="/isaisambavam/stream"
                     android:scheme="wear" />
             </intent-filter>
         </service>
@@ -778,7 +781,7 @@
         <!-- Where the Cast framework asks how this app wants to cast. -->
         <meta-data
             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
-            android:value="com.music.bitchord.playback.cast.CastOptionsProvider" />
+            android:value="com.isaisambavam.app.playback.cast.CastOptionsProvider" />
     </application>
 
 </manifest>

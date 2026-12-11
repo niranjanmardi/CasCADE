@@ -3,9 +3,9 @@
 <br/>
 <br/>
 
-<img src="Logo.png" alt="ISAISambavam app icon" width="200" />
+<img src="Logo.png" alt="ISAI Sambavam app icon" width="200" />
 
-# ISAISambavam
+# ISAI Sambavam
 
 ### Aesthetic Music Client (Based on BitChord)
 
@@ -22,9 +22,9 @@
 </div>
 
 > [!IMPORTANT]
-> **GNU GPLv3 Modification Notice:** ISAISambavam (`com.isaisambavam.app`) is a modified derivative of [BitChord](https://github.com/kushagrasinghx/BitChord) (originally created by Kushagra Singh / BitChord Project), maintained by **Niranjan V** (<https://github.com/niranjanmardi/ISAISambavam>) since December 8, 2026 under the **GNU General Public License v3.0 (GPLv3)**. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+> **GNU GPLv3 Modification Notice:** ISAI Sambavam (`com.isaisambavam.app`, version `1.1.0`) is a modified derivative of [BitChord](https://github.com/kushagrasinghx/BitChord) (originally created by Kushagra Singh / BitChord Project), maintained by **Niranjan V** (<https://github.com/niranjanmardi/ISAISambavam>) since December 8, 2026 under the **GNU General Public License v3.0 (GPLv3)**. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
 >
-> ISAISambavam is not affiliated with, endorsed by, or connected to YouTube, Google, Spotify, Apple, Tidal, JioSaavn, or Discord in any way. Use it at your own discretion.
+> ISAI Sambavam is not affiliated with, endorsed by, or connected to YouTube, Google, Spotify, Apple, Tidal, JioSaavn, or Discord in any way. Use it at your own discretion.
 
 ---
 

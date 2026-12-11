@@ -71,7 +71,7 @@
         android:required="false" />
 
     <application
-        android:name=".BitChordApplication"
+        android:name=".ISAISambavamApplication"
         android:allowBackup="true"
         android:appCategory="audio"
         android:banner="@drawable/tv_banner"
@@ -98,7 +98,7 @@
 
         <!-- The tap on a "new songs in this playlist" notification. See PlaylistSync. -->
         <receiver
-            android:name="com.music.bitchord.download.PlaylistSyncApproval"
+            android:name="com.isaisambavam.app.download.PlaylistSyncApproval"
             android:exported="false" />
 
         <!--
@@ -112,7 +112,7 @@
             android:exported="false"
             tools:node="merge">
             <meta-data
-                android:name="com.music.bitchord.data.TvStartup"
+                android:name="com.isaisambavam.app.data.TvStartup"
                 android:value="androidx.startup" />
             <meta-data
                 android:name="androidx.work.WorkManagerInitializer"
@@ -260,11 +260,14 @@
                     android:pathPattern="/invite/......" />
             </intent-filter>
 
-            <!-- Custom scheme for Listen Together invites on custom server deployments. -->
+            <!-- Custom scheme for Listen Together invites (ISAISambavam primary + legacy bitchord:// compat). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="isaisambavam"
+                    android:host="party" />
                 <data
                     android:scheme="bitchord"
                     android:host="party" />
@@ -416,7 +419,7 @@
         <!-- Where the Cast framework asks how this app wants to cast. -->
         <meta-data
             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
-            android:value="com.music.bitchord.playback.cast.CastOptionsProvider" />
+            android:value="com.isaisambavam.app.playback.cast.CastOptionsProvider" />
     </application>
 
 </manifest>

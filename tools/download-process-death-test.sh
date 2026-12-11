@@ -3,11 +3,11 @@ set -euo pipefail
 
 ADB="${ADB:-adb}"
 APP="${APP:-com.isaisambavam.app.dev}"
-RECEIVER="$APP/com.music.bitchord.download.DownloadTestReceiver"
-ACTIVITY="$APP/com.music.bitchord.MainActivity"
-SEED="com.music.bitchord.debug.SEED_DOWNLOAD_DEATH_TEST"
-VERIFY="com.music.bitchord.debug.VERIFY_DOWNLOAD_DEATH_TEST"
-CLEAN="com.music.bitchord.debug.CLEAN_DOWNLOAD_DEATH_TEST"
+RECEIVER="$APP/com.isaisambavam.app.download.DownloadTestReceiver"
+ACTIVITY="$APP/com.isaisambavam.app.MainActivity"
+SEED="com.isaisambavam.app.debug.SEED_DOWNLOAD_DEATH_TEST"
+VERIFY="com.isaisambavam.app.debug.VERIFY_DOWNLOAD_DEATH_TEST"
+CLEAN="com.isaisambavam.app.debug.CLEAN_DOWNLOAD_DEATH_TEST"
 
 device_cat() {
   "$ADB" shell run-as "$APP" cat "files/$1" 2>/dev/null | tr -d '\r'
@@ -48,7 +48,7 @@ echo "PID before death: $PID"
 echo "-- progress --"
 device_cat download-process-death-progress.properties
 echo "-- durable journal before death --"
-"$ADB" shell run-as "$APP" cat shared_prefs/bitchord_settings.xml 2>/dev/null | grep -o 'pending_download_jobs_v1.*' | head -1 || true
+"$ADB" shell run-as "$APP" cat shared_prefs/isaisambavam_settings.xml 2>/dev/null | grep -o 'pending_download_jobs_v1.*' | head -1 || true
 
 echo "== SIGKILL app UID (not force-stop) =="
 "$ADB" shell run-as "$APP" kill -9 "$PID"
@@ -69,7 +69,7 @@ wait_for download-process-death-result.properties '^phase=2-' 180
 echo "-- result --"
 device_cat download-process-death-result.properties
 echo "-- final journal --"
-"$ADB" shell run-as "$APP" cat shared_prefs/bitchord_settings.xml 2>/dev/null | grep -o 'pending_download_jobs_v1.*' | head -1 || true
+"$ADB" shell run-as "$APP" cat shared_prefs/isaisambavam_settings.xml 2>/dev/null | grep -o 'pending_download_jobs_v1.*' | head -1 || true
 
 if ! device_cat download-process-death-result.properties | grep -q '^phase=2-complete'; then
   echo "process-death recovery failed" >&2
