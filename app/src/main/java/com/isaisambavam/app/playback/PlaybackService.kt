@@ -1000,6 +1000,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            com.isaisambavam.app.notifications.ActivePlaybackState.isPlaying = isPlaying
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
             val exoPlayer = player ?: return

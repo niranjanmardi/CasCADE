@@ -169,6 +169,10 @@ class ISAISambavamApplication : Application(), SingletonImageLoader.Factory, Con
         // the next connect, which is the only way to be sure they are current.
         ListenTogether.init(this)
         SearchHistory.init(this)
+        com.isaisambavam.app.notifications.MusicMomentsPreferences.init(this)
+        thread(name = "startup-work") {
+            com.isaisambavam.app.notifications.MusicMomentsScheduler.sync(this, replaceExisting = false)
+        }
         LastPlayed.init(this)
         BoundedContextPersistence.init(this)
         com.isaisambavam.app.playback.PartyPersonalQueueStash.init(this)

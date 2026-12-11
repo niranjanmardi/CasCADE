@@ -159,10 +159,13 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
 fun ISAISambavamTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     amoled: Boolean = false,
+    signature: Boolean = false,
     font: AppFont,
     content: @Composable () -> Unit,
 ) {
     val colors = when {
+        signature && darkTheme -> IsaiSignatureDarkColors
+        signature -> IsaiSignatureLightColors
         darkTheme && amoled -> AmoledColors
         darkTheme -> DarkColors
         else -> LightColors

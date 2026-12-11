@@ -129,7 +129,16 @@ enum class DownloadQuality(
 }
 
 enum class ThemeMode(val label: String) {
-    SYSTEM("System"), LIGHT("Light"), DARK("Dark"), AMOLED("AMOLED")
+    SYSTEM("System"),
+    LIGHT("Light"),
+    DARK("Dark"),
+    AMOLED("AMOLED"),
+    ISAI_SIGNATURE_LIGHT("ISAI Signature Light"),
+    ISAI_SIGNATURE_DARK("ISAI Signature Dark"),
+    ;
+
+    val isSignature: Boolean
+        get() = this == ISAI_SIGNATURE_LIGHT || this == ISAI_SIGNATURE_DARK
 }
 
 /**
@@ -533,6 +542,9 @@ object AppSettings {
 
     /** Drops haze blur (status bar, mini player, bottom fade, lyrics focus) for a solid-fill look. */
     val reduceDynamicBlur = MutableStateFlow(false)
+
+    /** Subtle warm orange/red gradient wash behind ISAI Signature screens. */
+    val isaiGradientBackground = MutableStateFlow(true)
 
     /**
      * Draws the player's glyphs and text, and the dark menus' rows, in plain white
@@ -1133,6 +1145,7 @@ object AppSettings {
         VideoThumbnails.square = squareVideoThumbnails.value
         smartVersionAlignment.value = prefs.getBoolean(KEY_SMART_VERSION_ALIGNMENT, true)
         reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, false)
+        isaiGradientBackground.value = prefs.getBoolean(KEY_ISAI_GRADIENT_BG, true)
         disableBlendEffects.value = prefs.getBoolean(KEY_DISABLE_BLEND_EFFECTS, false)
         liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, false)
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
@@ -1657,6 +1670,11 @@ object AppSettings {
         val editor = prefs.edit().putBoolean(KEY_REDUCE_BLUR, value)
         if (value) editor.putBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
         editor.apply()
+    }
+
+    fun setIsaiGradientBackground(value: Boolean) {
+        isaiGradientBackground.value = value
+        prefs.edit().putBoolean(KEY_ISAI_GRADIENT_BG, value).apply()
     }
 
     fun setLiquidGlass(value: Boolean) {
@@ -2471,6 +2489,7 @@ object AppSettings {
     private const val KEY_SQUARE_VIDEO_THUMBNAILS = "square_video_thumbnails"
     private const val KEY_SMART_VERSION_ALIGNMENT = "smart_version_alignment"
     private const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
+    private const val KEY_ISAI_GRADIENT_BG = "isai_gradient_background"
     private const val KEY_DISABLE_BLEND_EFFECTS = "disable_blend_effects"
     private const val KEY_LIQUID_GLASS = "liquid_glass"
     private const val KEY_GLASS_PERFORMANCE = "glass_performance"

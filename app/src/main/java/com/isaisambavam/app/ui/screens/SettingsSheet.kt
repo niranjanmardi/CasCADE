@@ -65,6 +65,7 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.MusicOff
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.MotionPhotosOff
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Draw
@@ -271,6 +272,7 @@ fun SettingsScreen(
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
+    val isaiGradientBackground by AppSettings.isaiGradientBackground.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
@@ -1099,14 +1101,31 @@ fun SettingsScreen(
 
         if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
             val themeTitle = stringResource(R.string.theme)
-            row(themeTitle, "dark mode", "light mode", "amoled", "pure black") {
-                SettingsRow(icon = Icons.Rounded.Brightness4, title = themeTitle)
-                SegmentedControl(
-                    options = ThemeMode.entries.map { it.localizedLabel() },
-                    selectedIndex = ThemeMode.entries.indexOf(theme),
-                    onSelect = { AppSettings.setThemeMode(ThemeMode.entries[it]) },
-                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+            row(themeTitle, "dark mode", "light mode", "amoled", "pure black", "isai signature", "signature") {
+                SettingsRow(
+                    icon = Icons.Rounded.Brightness4,
+                    title = themeTitle,
+                    subtitle = theme.description(),
+                    value = theme.localizedLabel(),
+                    onClick = { onOpenChoice(SettingsChoiceKind.THEME) },
                 )
+            }
+            if (theme.isSignature) {
+                val gradientBgTitle = stringResource(R.string.isai_gradient_background)
+                row(gradientBgTitle, "gradient", "background", "isai signature") {
+                    SettingsRow(
+                        icon = SfIcons.Gradient,
+                        title = gradientBgTitle,
+                        subtitle = stringResource(R.string.isai_gradient_background_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = isaiGradientBackground,
+                                onCheckedChange = AppSettings::setIsaiGradientBackground,
+                            )
+                        },
+                        onClick = { AppSettings.setIsaiGradientBackground(!isaiGradientBackground) },
+                    )
+                }
             }
             val fontTitle = stringResource(R.string.font)
             row(fontTitle, "typeface", "sf pro", "legacy") {
@@ -1646,6 +1665,10 @@ fun SettingsScreen(
                     onClick = { confirmImport = true },
                 )
             }
+        }
+
+        if (shows(SettingsCategory.MUSIC_MOMENTS)) SearchableSettingsGroup(search, header = stringResource(R.string.music_moments)) {
+            musicMomentsSettingsRows()
         }
 
         // No footer: it only restated the stop-on-close row's own subtitle,
@@ -2193,6 +2216,20 @@ private fun ThemeMode.localizedLabel(): String = stringResource(
         ThemeMode.LIGHT -> R.string.light
         ThemeMode.DARK -> R.string.dark
         ThemeMode.AMOLED -> R.string.amoled
+        ThemeMode.ISAI_SIGNATURE_LIGHT -> R.string.theme_isai_signature_light
+        ThemeMode.ISAI_SIGNATURE_DARK -> R.string.theme_isai_signature_dark
+    },
+)
+
+@Composable
+private fun ThemeMode.description(): String = stringResource(
+    when (this) {
+        ThemeMode.SYSTEM -> R.string.theme_system_subtitle
+        ThemeMode.LIGHT -> R.string.theme_light_subtitle
+        ThemeMode.DARK -> R.string.theme_dark_subtitle
+        ThemeMode.AMOLED -> R.string.theme_amoled_subtitle
+        ThemeMode.ISAI_SIGNATURE_LIGHT -> R.string.theme_isai_signature_light_subtitle
+        ThemeMode.ISAI_SIGNATURE_DARK -> R.string.theme_isai_signature_dark_subtitle
     },
 )
 
@@ -2488,7 +2525,7 @@ internal val TEXT_INSET = ROW_INSET + ICON_SIZE + ICON_GAP
  * every group has had its turn, which is why this is made fresh on each pass
  * rather than remembered.
  */
-private class SettingsSearch(
+internal class SettingsSearch(
     query: String,
     /** Drawing one category's page rather than the main one: its top bar names it. */
     val inPage: Boolean = false,
@@ -2510,7 +2547,7 @@ private class SettingsSearch(
 }
 
 /** Collects the rows of one group that survived the search. */
-private class SettingsGroupScope(
+internal class SettingsGroupScope(
     private val search: SettingsSearch,
     private val header: String?,
 ) {
@@ -2995,6 +3032,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
     PLAYBACK(R.string.playback),
     CONTENT_PREFERENCES(R.string.content_preferences),
     APPEARANCE(R.string.appearance),
+    MUSIC_MOMENTS(R.string.music_moments),
     PERFORMANCE(R.string.performance),
     LOCAL_MUSIC(R.string.local_music),
     STORAGE(R.string.storage),
@@ -3009,6 +3047,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
             PLAYBACK -> SfIcons.PlayCircle
             CONTENT_PREFERENCES -> SfIcons.Video
             APPEARANCE -> SfIcons.Appearance
+            MUSIC_MOMENTS -> Icons.Rounded.Notifications
             PERFORMANCE -> SfIcons.Performance
             LOCAL_MUSIC -> SfIcons.LibraryMusic
             STORAGE -> SfIcons.Storage
@@ -3026,6 +3065,7 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     AUTOMIX_PERFORMANCE(R.string.automix_performance),
     BIT_PERFECT(R.string.bit_perfect_output),
     FONT(R.string.font),
+    THEME(R.string.theme),
 }
 
 /** The main page's list of categories: a glyph and a name each, and a chevron into it. */
@@ -3155,6 +3195,20 @@ fun SettingsChoicePage(
                     footer = stringResource(R.string.font_footer),
                 ) { font ->
                     AppSettings.setAppFont(font)
+                    onChosen()
+                }
+            }
+
+            SettingsChoiceKind.THEME -> {
+                val selected by AppSettings.themeMode.collectAsStateWithLifecycle()
+                ChoiceGroup(
+                    options = ThemeMode.entries,
+                    selected = selected,
+                    label = { it.localizedLabel() },
+                    detail = { it.description() },
+                    footer = null,
+                ) { mode ->
+                    AppSettings.setThemeMode(mode)
                     onChosen()
                 }
             }

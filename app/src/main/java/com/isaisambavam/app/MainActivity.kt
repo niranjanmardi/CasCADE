@@ -427,6 +427,19 @@ internal fun inPageOrder(shown: List<String>, page: List<String>): Boolean {
 
 
 class MainActivity : AppCompatActivity() {
+    private var pendingOpenHome by mutableStateOf(false)
+
+    private fun consumeOpenHome(intent: Intent?) {
+        if (intent?.getBooleanExtra(
+                com.isaisambavam.app.notifications.MusicMomentsNotifier.EXTRA_OPEN_HOME,
+                false,
+            ) == true
+        ) {
+            intent.removeExtra(com.isaisambavam.app.notifications.MusicMomentsNotifier.EXTRA_OPEN_HOME)
+            pendingOpenHome = true
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -436,6 +449,7 @@ class MainActivity : AppCompatActivity() {
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
+        consumeOpenHome(intent)
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
@@ -449,11 +463,17 @@ class MainActivity : AppCompatActivity() {
             }
             val darkTheme = when (theme) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
-                ThemeMode.LIGHT -> false
-                ThemeMode.DARK, ThemeMode.AMOLED -> true
+                ThemeMode.LIGHT, ThemeMode.ISAI_SIGNATURE_LIGHT -> false
+                ThemeMode.DARK, ThemeMode.AMOLED, ThemeMode.ISAI_SIGNATURE_DARK -> true
             }
             val amoledTheme = theme == ThemeMode.AMOLED
-            ISAISambavamTheme(darkTheme = darkTheme, amoled = amoledTheme, font = appFont) {
+            val signatureTheme = theme.isSignature
+            ISAISambavamTheme(
+                darkTheme = darkTheme,
+                amoled = amoledTheme,
+                signature = signatureTheme,
+                font = appFont,
+            ) {
                 // The glass surfaces sample this layer, and a layer records only
                 // what is drawn into it — which, for BitChord, is a page that
                 // paints no background of its own. Everywhere a page is not
@@ -488,12 +508,24 @@ class MainActivity : AppCompatActivity() {
                 // A measured constraint cannot be stale — it is the very width
                 // the split is about to be laid out in.
                 BoxWithConstraints(Modifier.fillMaxSize()) {
+                    var showSplash by rememberSaveable {
+                        mutableStateOf(!com.isaisambavam.app.ui.splash.SplashSession.completedThisProcess)
+                    }
                     ISAISambavamApp(
                         darkTheme = darkTheme,
                         windowWidth = maxWidth,
                         windowHeight = maxHeight,
                         appBackdrop = appBackdrop,
+                        isSignatureTheme = signatureTheme,
+                        splashVisible = showSplash,
+                        openHomeRequested = pendingOpenHome,
+                        onOpenHomeHandled = { pendingOpenHome = false },
                     )
+                    if (showSplash) {
+                        com.isaisambavam.app.ui.splash.IsaiSplashScreen(
+                            onFinished = { showSplash = false },
+                        )
+                    }
                 }
                 }
             }
@@ -544,6 +576,7 @@ class MainActivity : AppCompatActivity() {
         PlayerDeepLink.consume(intent)
         JamInviteLink.consume(intent)
         MusicLink.consume(intent)
+        consumeOpenHome(intent)
     }
 }
 
@@ -563,6 +596,10 @@ private fun ISAISambavamApp(
      */
     windowHeight: Dp,
     appBackdrop: LayerBackdrop,
+    isSignatureTheme: Boolean = false,
+    splashVisible: Boolean = false,
+    openHomeRequested: Boolean = false,
+    onOpenHomeHandled: () -> Unit = {},
     viewModel: MainViewModel = viewModel(),
 ) {
     val context = LocalContext.current
@@ -578,6 +615,7 @@ private fun ISAISambavamApp(
     // solid (see [Modifier.liquidGlass]) and the whole-page layer recording
     // below goes with them, which is the part that costs a draw pass.
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val isaiGradientBackground by AppSettings.isaiGradientBackground.collectAsStateWithLifecycle()
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val glassSamplesBackdrop = glassActive && !reduceDynamicBlur
     // What folds [GlassNavBar] between its expanded and inline shapes. Held here
@@ -876,8 +914,19 @@ private fun ISAISambavamApp(
     }
 
     SystemBarIcons(
-        dark = !darkTheme && !showNowPlaying && route != AppRoute.Replay && replayStory == null && !onboardingVisible,
+        dark = (!darkTheme && !showNowPlaying && route != AppRoute.Replay && replayStory == null && !onboardingVisible) || splashVisible,
     )
+
+    LaunchedEffect(openHomeRequested) {
+        if (openHomeRequested) {
+            showNowPlaying = false
+            navigator.clear()
+            viewModel.clearDetail()
+            viewModel.closeMoodGenre()
+            selectedTab = TAB_HOME
+            onOpenHomeHandled()
+        }
+    }
 
     val homeState by viewModel.home.collectAsStateWithLifecycle()
     val hideRecents by AppSettings.hideRecents.collectAsStateWithLifecycle()
@@ -2970,6 +3019,14 @@ private fun ISAISambavamApp(
                 if (!coveredByPlayer) drawContent()
             },
     ) {
+        if (isSignatureTheme) {
+            com.isaisambavam.app.ui.theme.IsaiGradientBackground(
+                enabled = isaiGradientBackground,
+                darkTheme = darkTheme,
+                reduceEffects = reduceDynamicBlur || reducePlayerMotion,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         // A pushed page replaces the tab content but leaves the tab bar and
         // mini player in place.
         //

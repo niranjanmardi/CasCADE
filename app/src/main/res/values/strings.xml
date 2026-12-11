@@ -1499,4 +1499,44 @@
     <string name="replay_year_summary_minutes">Minutes listened</string>
     <string name="replay_year_mute">Mute the story</string>
     <string name="replay_year_unmute">Unmute the story</string>
+
+    <!-- ISAI Signature theme -->
+    <string name="theme_system_subtitle">Matches your device light or dark mode</string>
+    <string name="theme_light_subtitle">Clean crisp white workspace</string>
+    <string name="theme_dark_subtitle">Balanced charcoal dark theme</string>
+    <string name="theme_amoled_subtitle">True black surfaces for OLED screens</string>
+    <string name="theme_isai_signature_light">ISAI Signature Light</string>
+    <string name="theme_isai_signature_light_subtitle">Warm soft white with vibrant orange and crimson accents</string>
+    <string name="theme_isai_signature_dark">ISAI Signature Dark</string>
+    <string name="theme_isai_signature_dark_subtitle">Deep espresso surfaces with luminous orange and red accents</string>
+    <string name="isai_gradient_background">Gradient background</string>
+    <string name="isai_gradient_background_subtitle">Soft warm orange and red wash behind ISAI Signature screens</string>
+
+    <!-- ISAI Music Moments notifications -->
+    <string name="music_moments">Music Moments</string>
+    <string name="music_moments_channel_name">ISAI Music Moments</string>
+    <string name="music_moments_channel_description">Occasional music mood reminders from ISAI Sambavam</string>
+    <string name="music_moments_open_app">Open App</string>
+    <string name="music_moments_enable">Enable Music Moments</string>
+    <string name="music_moments_enable_subtitle">Receive occasional English and Tanglish music prompts</string>
+    <string name="music_moments_language">Message language</string>
+    <string name="music_moments_lang_english">English</string>
+    <string name="music_moments_lang_tanglish">Tanglish</string>
+    <string name="music_moments_lang_mixed">Mixed</string>
+    <string name="music_moments_frequency">Frequency</string>
+    <string name="music_moments_freq_daily">Daily</string>
+    <string name="music_moments_freq_two_days">Every 2 Days</string>
+    <string name="music_moments_freq_weekly">Weekly</string>
+    <string name="music_moments_preferred_time">Preferred notification time</string>
+    <string name="music_moments_preferred_time_subtitle">Approximate window when reminders are scheduled</string>
+    <string name="music_moments_quiet_hours">Quiet hours</string>
+    <string name="music_moments_quiet_hours_subtitle">Silent from %1$s to %2$s</string>
+    <string name="music_moments_quiet_start">Quiet hours start</string>
+    <string name="music_moments_quiet_end">Quiet hours end</string>
+    <string name="music_moments_preview">Notification preview</string>
+    <string name="music_moments_send_test">Send test notification</string>
+    <string name="music_moments_send_test_subtitle">Post a sample notification right now</string>
+    <string name="music_moments_test_sent">Test notification sent</string>
+    <string name="music_moments_permission_needed">Notification permission is needed to show Music Moments</string>
+    <string name="music_moments_permission_denied_settings">Enable notifications in system App Settings first</string>
 </resources>
