@@ -141,6 +141,12 @@ enum class ThemeMode(val label: String) {
         get() = this == ISAI_SIGNATURE_LIGHT || this == ISAI_SIGNATURE_DARK
 }
 
+enum class SplashMode {
+    CINEMATIC,
+    SHORT,
+    OFF,
+}
+
 /**
  * How the app's SF Pro Display is set. [DEFAULT] draws each weight one cut
  * lighter and spaces it to Apple Music's own screens; [LEGACY] is the cut the
@@ -545,6 +551,9 @@ object AppSettings {
 
     /** Subtle warm orange/red gradient wash behind ISAI Signature screens. */
     val isaiGradientBackground = MutableStateFlow(true)
+
+    /** Controls the startup splash animation style (cinematic carousel, quick reveal, or off). */
+    val splashMode = MutableStateFlow(SplashMode.CINEMATIC)
 
     /**
      * Draws the player's glyphs and text, and the dark menus' rows, in plain white
@@ -1146,6 +1155,9 @@ object AppSettings {
         smartVersionAlignment.value = prefs.getBoolean(KEY_SMART_VERSION_ALIGNMENT, true)
         reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, false)
         isaiGradientBackground.value = prefs.getBoolean(KEY_ISAI_GRADIENT_BG, true)
+        splashMode.value = runCatching {
+            SplashMode.valueOf(prefs.getString(KEY_SPLASH_MODE, null) ?: SplashMode.CINEMATIC.name)
+        }.getOrDefault(SplashMode.CINEMATIC)
         disableBlendEffects.value = prefs.getBoolean(KEY_DISABLE_BLEND_EFFECTS, false)
         liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, false)
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
@@ -1557,7 +1569,7 @@ object AppSettings {
 
     fun setThemeMode(value: ThemeMode) {
         themeMode.value = value
-        prefs.edit().putString(KEY_THEME, value.name).apply()
+        prefs.edit().putString(KEY_THEME, value.name).commit()
     }
 
     fun setAppFont(value: AppFont) {
@@ -1674,7 +1686,12 @@ object AppSettings {
 
     fun setIsaiGradientBackground(value: Boolean) {
         isaiGradientBackground.value = value
-        prefs.edit().putBoolean(KEY_ISAI_GRADIENT_BG, value).apply()
+        prefs.edit().putBoolean(KEY_ISAI_GRADIENT_BG, value).commit()
+    }
+
+    fun setSplashMode(value: SplashMode) {
+        splashMode.value = value
+        prefs.edit().putString(KEY_SPLASH_MODE, value.name).commit()
     }
 
     fun setLiquidGlass(value: Boolean) {
@@ -2490,6 +2507,7 @@ object AppSettings {
     private const val KEY_SMART_VERSION_ALIGNMENT = "smart_version_alignment"
     private const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
     private const val KEY_ISAI_GRADIENT_BG = "isai_gradient_background"
+    private const val KEY_SPLASH_MODE = "splash_mode"
     private const val KEY_DISABLE_BLEND_EFFECTS = "disable_blend_effects"
     private const val KEY_LIQUID_GLASS = "liquid_glass"
     private const val KEY_GLASS_PERFORMANCE = "glass_performance"

@@ -1628,4 +1628,11 @@
     <string name="music_moments_test_sent">Notifikasi uji terkirim</string>
     <string name="music_moments_permission_needed">Izin notifikasi diperlukan untuk menampilkan Music Moments</string>
     <string name="music_moments_permission_denied_settings">Aktifkan notifikasi terlebih dahulu di Pengaturan Aplikasi sistem</string>
+
+    <string name="startup_splash">Animasi pembuka</string>
+    <string name="splash_mode_cinematic">Sinematik</string>
+    <string name="splash_mode_cinematic_subtitle">Karosel sampul album 3,2 dtk &amp; animasi gelombang</string>
+    <string name="splash_mode_short">Tampilan singkat</string>
+    <string name="splash_mode_short_subtitle">Animasi logo lebih pendek untuk buka lebih cepat</string>
+    <string name="splash_mode_off_subtitle">Buka langsung ke layar Beranda</string>
 </resources>

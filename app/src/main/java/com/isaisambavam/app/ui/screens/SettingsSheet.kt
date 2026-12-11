@@ -172,6 +172,7 @@ import com.isaisambavam.app.data.sources.DeviceCodecs
 import com.isaisambavam.app.data.settings.AudioQuality
 import com.isaisambavam.app.data.settings.DownloadQuality
 import com.isaisambavam.app.data.settings.ThemeMode
+import com.isaisambavam.app.data.settings.SplashMode
 import com.isaisambavam.app.data.settings.AppFont
 import com.isaisambavam.app.data.settings.PlayerTheme
 import com.isaisambavam.app.data.stats.Backup
@@ -273,6 +274,7 @@ fun SettingsScreen(
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     val isaiGradientBackground by AppSettings.isaiGradientBackground.collectAsStateWithLifecycle()
+    val splashMode by AppSettings.splashMode.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
@@ -1126,6 +1128,16 @@ fun SettingsScreen(
                         onClick = { AppSettings.setIsaiGradientBackground(!isaiGradientBackground) },
                     )
                 }
+            }
+            val splashModeTitle = stringResource(R.string.startup_splash)
+            row(splashModeTitle, "splash", "cinematic", "animation", "launch", "startup") {
+                SettingsRow(
+                    icon = SfIcons.PlayCircle,
+                    title = splashModeTitle,
+                    subtitle = splashMode.description(),
+                    value = splashMode.localizedLabel(),
+                    onClick = { onOpenChoice(SettingsChoiceKind.SPLASH_MODE) },
+                )
             }
             val fontTitle = stringResource(R.string.font)
             row(fontTitle, "typeface", "sf pro", "legacy") {
@@ -2234,6 +2246,24 @@ private fun ThemeMode.description(): String = stringResource(
 )
 
 @Composable
+private fun SplashMode.localizedLabel(): String = stringResource(
+    when (this) {
+        SplashMode.CINEMATIC -> R.string.splash_mode_cinematic
+        SplashMode.SHORT -> R.string.splash_mode_short
+        SplashMode.OFF -> R.string.off
+    },
+)
+
+@Composable
+private fun SplashMode.description(): String = stringResource(
+    when (this) {
+        SplashMode.CINEMATIC -> R.string.splash_mode_cinematic_subtitle
+        SplashMode.SHORT -> R.string.splash_mode_short_subtitle
+        SplashMode.OFF -> R.string.splash_mode_off_subtitle
+    },
+)
+
+@Composable
 private fun PlayerTheme.localizedLabel(): String = stringResource(
     when (this) {
         PlayerTheme.DEFAULT -> R.string.player_theme_default
@@ -3066,6 +3096,7 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     BIT_PERFECT(R.string.bit_perfect_output),
     FONT(R.string.font),
     THEME(R.string.theme),
+    SPLASH_MODE(R.string.startup_splash),
 }
 
 /** The main page's list of categories: a glyph and a name each, and a chevron into it. */
@@ -3209,6 +3240,20 @@ fun SettingsChoicePage(
                     footer = null,
                 ) { mode ->
                     AppSettings.setThemeMode(mode)
+                    onChosen()
+                }
+            }
+
+            SettingsChoiceKind.SPLASH_MODE -> {
+                val selected by AppSettings.splashMode.collectAsStateWithLifecycle()
+                ChoiceGroup(
+                    options = SplashMode.entries,
+                    selected = selected,
+                    label = { it.localizedLabel() },
+                    detail = { it.description() },
+                    footer = null,
+                ) { mode ->
+                    AppSettings.setSplashMode(mode)
                     onChosen()
                 }
             }

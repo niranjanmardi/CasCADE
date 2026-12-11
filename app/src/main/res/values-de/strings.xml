@@ -1657,4 +1657,11 @@
     <string name="music_moments_test_sent">Testbenachrichtigung gesendet</string>
     <string name="music_moments_permission_needed">Benachrichtigungsberechtigung für Music Moments erforderlich</string>
     <string name="music_moments_permission_denied_settings">Bitte aktiviere Benachrichtigungen zuerst in den App-Einstellungen</string>
+
+    <string name="startup_splash">Startanimation</string>
+    <string name="splash_mode_cinematic">Kinoreif</string>
+    <string name="splash_mode_cinematic_subtitle">3,2 s Cover-Karussell und Wellenform-Enthüllung</string>
+    <string name="splash_mode_short">Kurze Enthüllung</string>
+    <string name="splash_mode_short_subtitle">Kürzere Logo-Animation für schnelleren Start</string>
+    <string name="splash_mode_off_subtitle">Direkt den Startbildschirm öffnen</string>
 </resources>

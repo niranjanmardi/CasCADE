@@ -1701,4 +1701,11 @@
     <string name="music_moments_test_sent">Тестовое уведомление отправлено</string>
     <string name="music_moments_permission_needed">Для Music Moments требуется разрешение на уведомления</string>
     <string name="music_moments_permission_denied_settings">Сначала включите уведомления в системных настройках приложения</string>
+
+    <string name="startup_splash">Анимация запуска</string>
+    <string name="splash_mode_cinematic">Кинематографичная</string>
+    <string name="splash_mode_cinematic_subtitle">3,2 с карусель обложек и появление волны</string>
+    <string name="splash_mode_short">Быстрое появление</string>
+    <string name="splash_mode_short_subtitle">Короткая анимация логотипа для быстрого входа</string>
+    <string name="splash_mode_off_subtitle">Сразу открывать главный экран</string>
 </resources>

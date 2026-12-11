@@ -1614,4 +1614,11 @@
     <string name="music_moments_test_sent">Test bildirimi gönderildi</string>
     <string name="music_moments_permission_needed">Music Moments için bildirim izni gerekiyor</string>
     <string name="music_moments_permission_denied_settings">Önce sistem uygulama ayarlarından bildirimleri açın</string>
+
+    <string name="startup_splash">Açılış animasyonu</string>
+    <string name="splash_mode_cinematic">Sinematik</string>
+    <string name="splash_mode_cinematic_subtitle">Tam 3,2 sn albüm kapağı akışı ve dalga açılışı</string>
+    <string name="splash_mode_short">Hızlı açılış</string>
+    <string name="splash_mode_short_subtitle">Daha hızlı erişim için kısa logo animasyonu</string>
+    <string name="splash_mode_off_subtitle">Doğrudan Ana ekrana aç</string>
 </resources>

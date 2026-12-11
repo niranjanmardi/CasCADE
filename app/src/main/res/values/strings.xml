@@ -1511,6 +1511,12 @@
     <string name="theme_isai_signature_dark_subtitle">Deep espresso surfaces with luminous orange and red accents</string>
     <string name="isai_gradient_background">Gradient background</string>
     <string name="isai_gradient_background_subtitle">Soft warm orange and red wash behind ISAI Signature screens</string>
+    <string name="startup_splash">Startup animation</string>
+    <string name="splash_mode_cinematic">Cinematic</string>
+    <string name="splash_mode_cinematic_subtitle">Full 3.2-second album artwork carousel and waveform reveal</string>
+    <string name="splash_mode_short">Quick reveal</string>
+    <string name="splash_mode_short_subtitle">Shorter animated logo pop for faster launch</string>
+    <string name="splash_mode_off_subtitle">Open directly into the Home screen</string>
 
     <!-- ISAI Music Moments notifications -->
     <string name="music_moments">Music Moments</string>

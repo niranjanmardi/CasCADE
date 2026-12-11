@@ -1629,4 +1629,11 @@
     <string name="music_moments_test_sent">テスト通知を送信しました</string>
     <string name="music_moments_permission_needed">Music Momentsを表示するには通知の許可が必要です</string>
     <string name="music_moments_permission_denied_settings">先にシステムのアプリ設定から通知を有効にしてください</string>
+
+    <string name="startup_splash">起動アニメーション</string>
+    <string name="splash_mode_cinematic">シネマティック</string>
+    <string name="splash_mode_cinematic_subtitle">3.2秒のアルバムアート回転と波形ロゴ表示</string>
+    <string name="splash_mode_short">クイック表示</string>
+    <string name="splash_mode_short_subtitle">より素早く開く短縮ロゴアニメーション</string>
+    <string name="splash_mode_off_subtitle">直接ホーム画面を開く</string>
 </resources>

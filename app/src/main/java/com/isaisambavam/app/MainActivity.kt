@@ -57,6 +57,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyListState
@@ -165,6 +166,7 @@ import com.isaisambavam.app.data.settings.AppSettings
 import com.isaisambavam.app.data.settings.BitPerfectMode
 import com.isaisambavam.app.ui.AddonBlockedAlert
 import com.isaisambavam.app.data.settings.LibrarySort
+import com.isaisambavam.app.data.settings.SplashMode
 import com.isaisambavam.app.data.settings.ThemeMode
 import com.isaisambavam.app.ui.components.AccountProfileSelector
 import com.isaisambavam.app.ui.components.DacVolumeHud
@@ -379,6 +381,7 @@ import com.isaisambavam.app.ui.replay.ReplayStories
 import com.isaisambavam.app.ui.replay.ReplayStoryPage
 import com.isaisambavam.app.ui.replay.rememberReplayState
 import com.isaisambavam.app.ui.theme.ISAISambavamTheme
+import com.isaisambavam.app.ui.theme.drawIsaiSignatureBackdrop
 import com.isaisambavam.app.ui.theme.rememberArtworkPalette
 import com.isaisambavam.app.data.canvas.AppleArtistArtRepository
 import com.isaisambavam.app.data.canvas.keyColors
@@ -452,6 +455,8 @@ class MainActivity : AppCompatActivity() {
         consumeOpenHome(intent)
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
+            val isaiGradientBackground by AppSettings.isaiGradientBackground.collectAsStateWithLifecycle()
+            val splashMode by AppSettings.splashMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
             val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()
@@ -484,9 +489,20 @@ class MainActivity : AppCompatActivity() {
                 // the floor the pages have always been drawn against, so it is
                 // laid down here too and the recording is opaque like the screen.
                 val windowBackground = MaterialTheme.colorScheme.background
-                val paintBackdrop: ContentDrawScope.() -> Unit = remember(windowBackground) {
+                val paintBackdrop: ContentDrawScope.() -> Unit = remember(
+                    windowBackground,
+                    signatureTheme,
+                    darkTheme,
+                    isaiGradientBackground,
+                ) {
                     {
                         drawRect(windowBackground)
+                        if (signatureTheme) {
+                            drawIsaiSignatureBackdrop(
+                                darkTheme = darkTheme,
+                                gradientEnabled = isaiGradientBackground,
+                            )
+                        }
                         drawContent()
                     }
                 }
@@ -509,7 +525,10 @@ class MainActivity : AppCompatActivity() {
                 // the split is about to be laid out in.
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     var showSplash by rememberSaveable {
-                        mutableStateOf(!com.isaisambavam.app.ui.splash.SplashSession.completedThisProcess)
+                        mutableStateOf(
+                            !com.isaisambavam.app.ui.splash.SplashSession.completedThisProcess &&
+                                splashMode != SplashMode.OFF,
+                        )
                     }
                     ISAISambavamApp(
                         darkTheme = darkTheme,
@@ -523,8 +542,11 @@ class MainActivity : AppCompatActivity() {
                     )
                     if (showSplash) {
                         com.isaisambavam.app.ui.splash.IsaiSplashScreen(
+                            mode = splashMode,
                             onFinished = { showSplash = false },
                         )
+                    } else if (!com.isaisambavam.app.ui.splash.SplashSession.completedThisProcess) {
+                        com.isaisambavam.app.ui.splash.SplashSession.completedThisProcess = true
                     }
                 }
                 }
@@ -3019,14 +3041,6 @@ private fun ISAISambavamApp(
                 if (!coveredByPlayer) drawContent()
             },
     ) {
-        if (isSignatureTheme) {
-            com.isaisambavam.app.ui.theme.IsaiGradientBackground(
-                enabled = isaiGradientBackground,
-                darkTheme = darkTheme,
-                reduceEffects = reduceDynamicBlur || reducePlayerMotion,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
         // A pushed page replaces the tab content but leaves the tab bar and
         // mini player in place.
         //
@@ -3133,7 +3147,15 @@ private fun ISAISambavamApp(
                             } else {
                                 Modifier
                             },
-                        ),
+                        )
+                        .drawBehind {
+                            if (isSignatureTheme) {
+                                drawIsaiSignatureBackdrop(
+                                    darkTheme = darkTheme,
+                                    gradientEnabled = isaiGradientBackground,
+                                )
+                            }
+                        },
                     label = "content",
                 ) { destination ->
                     // Every branch below reads `destination` rather than the
@@ -3997,10 +4019,11 @@ private fun ISAISambavamApp(
                         detail.type == BrowseType.PLAYLIST ||
                         detail.type == BrowseType.ARTIST) &&
                     !isLocalDetail
-                val chromePageColor = if (isDetailVisible) {
-                    detailPalette.background
-                } else {
-                    MaterialTheme.colorScheme.background
+                val chromePageColor = when {
+                    isDetailVisible -> detailPalette.background
+                    isSignatureTheme && isaiGradientBackground ->
+                        MaterialTheme.colorScheme.background.copy(alpha = 0.72f)
+                    else -> MaterialTheme.colorScheme.background
                 }
                 // Apple's scroll edge: what passes up under the status bar and the
                 // controls is blurred — hardest at the top, none just below the

@@ -1634,4 +1634,11 @@
     <string name="music_moments_test_sent">ส่งการแจ้งเตือนทดสอบแล้ว</string>
     <string name="music_moments_permission_needed">ต้องได้รับอนุญาตการแจ้งเตือนเพื่อแสดง Music Moments</string>
     <string name="music_moments_permission_denied_settings">โปรดเปิดการแจ้งเตือนในการตั้งค่าแอปของระบบก่อน</string>
+
+    <string name="startup_splash">แอนิเมชันเปิดแอป</string>
+    <string name="splash_mode_cinematic">ซินีมาติก</string>
+    <string name="splash_mode_cinematic_subtitle">แอนิเมชันปกอัลบั้มและคลื่นเสียง 3.2 วินาที</string>
+    <string name="splash_mode_short">แสดงแบบรวดเร็ว</string>
+    <string name="splash_mode_short_subtitle">แอนิเมชันโลโก้แบบสั้นเพื่อเข้าแอปเร็วขึ้น</string>
+    <string name="splash_mode_off_subtitle">เปิดเข้าสู่หน้าแรกโดยตรง</string>
 </resources>

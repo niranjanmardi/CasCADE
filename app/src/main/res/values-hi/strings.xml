@@ -1657,4 +1657,11 @@
     <string name="music_moments_test_sent">परीक्षण सूचना भेजी गई</string>
     <string name="music_moments_permission_needed">Music Moments दिखाने के लिए सूचना अनुमति आवश्यक है</string>
     <string name="music_moments_permission_denied_settings">पहले सिस्टम ऐप सेटिंग में सूचनाएं चालू करें</string>
+
+    <string name="startup_splash">स्टार्टअप एनीमेशन</string>
+    <string name="splash_mode_cinematic">सिनेमैटिक</string>
+    <string name="splash_mode_cinematic_subtitle">3.2 सेकंड का एल्बम आर्ट कैरोसेल और वेवफॉर्म प्रीव्यू</string>
+    <string name="splash_mode_short">त्वरित शुरुआत</string>
+    <string name="splash_mode_short_subtitle">तेज़ लॉन्च के लिए छोटा लोगो एनीमेशन</string>
+    <string name="splash_mode_off_subtitle">सीधे होम स्क्रीन खोलें</string>
 </resources>

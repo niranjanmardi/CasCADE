@@ -1628,4 +1628,11 @@
     <string name="music_moments_test_sent">已傳送測試通知</string>
     <string name="music_moments_permission_needed">需要通知權限才能顯示 Music Moments</string>
     <string name="music_moments_permission_denied_settings">請先在系統應用程式設定中開啟通知</string>
+
+    <string name="startup_splash">啟動動畫</string>
+    <string name="splash_mode_cinematic">電影級</string>
+    <string name="splash_mode_cinematic_subtitle">完整 3.2 秒專輯封面輪播與聲波揭幕</string>
+    <string name="splash_mode_short">快速呈現</string>
+    <string name="splash_mode_short_subtitle">較短的標誌動畫以加快進入</string>
+    <string name="splash_mode_off_subtitle">直接開啟主畫面</string>
 </resources>

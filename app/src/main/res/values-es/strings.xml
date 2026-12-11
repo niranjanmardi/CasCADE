@@ -1634,4 +1634,11 @@
     <string name="music_moments_test_sent">Notificación de prueba enviada</string>
     <string name="music_moments_permission_needed">Se necesita permiso de notificaciones para mostrar Music Moments</string>
     <string name="music_moments_permission_denied_settings">Activa primero las notificaciones en los ajustes del sistema</string>
+
+    <string name="startup_splash">Animación de inicio</string>
+    <string name="splash_mode_cinematic">Cinemática</string>
+    <string name="splash_mode_cinematic_subtitle">Carrusel de portadas de 3,2 s y revelación de onda</string>
+    <string name="splash_mode_short">Revelación rápida</string>
+    <string name="splash_mode_short_subtitle">Animación breve del logotipo para abrir más rápido</string>
+    <string name="splash_mode_off_subtitle">Abrir directamente la pantalla de inicio</string>
 </resources>

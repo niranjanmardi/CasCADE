@@ -1568,4 +1568,11 @@
     <string name="music_moments_test_sent">Đã gửi thông báo thử</string>
     <string name="music_moments_permission_needed">Cần quyền thông báo để hiển thị Music Moments</string>
     <string name="music_moments_permission_denied_settings">Hãy bật thông báo trong cài đặt ứng dụng hệ thống trước</string>
+
+    <string name="startup_splash">Hoạt ảnh khởi động</string>
+    <string name="splash_mode_cinematic">Điện ảnh</string>
+    <string name="splash_mode_cinematic_subtitle">Băng chuyền bìa album 3,2 giây và sóng âm</string>
+    <string name="splash_mode_short">Hiện nhanh</string>
+    <string name="splash_mode_short_subtitle">Hoạt ảnh logo ngắn hơn để mở nhanh hơn</string>
+    <string name="splash_mode_off_subtitle">Mở thẳng vào màn hình Trang chủ</string>
 </resources>

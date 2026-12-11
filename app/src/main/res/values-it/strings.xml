@@ -1601,4 +1601,11 @@
     <string name="music_moments_test_sent">Notifica di prova inviata</string>
     <string name="music_moments_permission_needed">È necessaria l’autorizzazione alle notifiche per mostrare Music Moments</string>
     <string name="music_moments_permission_denied_settings">Abilita prima le notifiche nelle impostazioni di sistema dell’app</string>
+
+    <string name="startup_splash">Animazione iniziale</string>
+    <string name="splash_mode_cinematic">Cinematografica</string>
+    <string name="splash_mode_cinematic_subtitle">Carosello di copertine da 3,2 s e onda sonora</string>
+    <string name="splash_mode_short">Comparsa rapida</string>
+    <string name="splash_mode_short_subtitle">Animazione più breve del logo per avvio rapido</string>
+    <string name="splash_mode_off_subtitle">Apri direttamente la schermata Home</string>
 </resources>

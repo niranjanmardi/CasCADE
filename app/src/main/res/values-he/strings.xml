@@ -1667,4 +1667,11 @@
     <string name="music_moments_test_sent">התראת ניסיון נשלחה</string>
     <string name="music_moments_permission_needed">נדרשת הרשאת התראות כדי להציג Music Moments</string>
     <string name="music_moments_permission_denied_settings">הפעל תחילה התראות בהגדרות המערכת של האפליקציה</string>
+
+    <string name="startup_splash">אנימציית פתיחה</string>
+    <string name="splash_mode_cinematic">קולנועית</string>
+    <string name="splash_mode_cinematic_subtitle">קרוסלת עטיפות מלאה 3.2 שניות וחשיפת גל קול</string>
+    <string name="splash_mode_short">חשיפה מהירה</string>
+    <string name="splash_mode_short_subtitle">אנימציית לוגו קצרה יותר לפתיחה מהירה</string>
+    <string name="splash_mode_off_subtitle">פתח ישירות את מסך הבית</string>
 </resources>

@@ -27,6 +27,8 @@ class IsaiSignatureThemeTest {
         assertEquals(IsaiSignatureTokens.SecondaryDark, IsaiSignatureDarkColors.secondary)
         assertEquals(IsaiSignatureTokens.BackgroundDark, IsaiSignatureDarkColors.background)
         assertEquals(IsaiSignatureTokens.SurfaceDark, IsaiSignatureDarkColors.surface)
+        assertEquals(Color(0xFFF8E3D6), IsaiSignatureLightColors.surfaceContainerHigh)
+        assertEquals(Color(0xFF2E201B), IsaiSignatureDarkColors.surfaceContainerHigh)
     }
 
     @Test

@@ -1504,4 +1504,11 @@
     <string name="music_moments_test_sent">테스트 알림을 보냈습니다</string>
     <string name="music_moments_permission_needed">Music Moments를 표시하려면 알림 권한이 필요합니다</string>
     <string name="music_moments_permission_denied_settings">먼저 시스템 앱 설정에서 알림을 허용해 주세요</string>
+
+    <string name="startup_splash">시작 애니메이션</string>
+    <string name="splash_mode_cinematic">시네마틱</string>
+    <string name="splash_mode_cinematic_subtitle">3.2초 앨범 커버 캐러셀 및 웨이브폼 공개</string>
+    <string name="splash_mode_short">빠른 표시</string>
+    <string name="splash_mode_short_subtitle">더 빠른 실행을 위한 짧은 로고 애니메이션</string>
+    <string name="splash_mode_off_subtitle">홈 화면으로 바로 열기</string>
 </resources>

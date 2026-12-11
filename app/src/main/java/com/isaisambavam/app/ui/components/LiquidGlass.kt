@@ -140,16 +140,21 @@ private const val DARK_INDICATOR_OPACITY = 0.14f
  * [fallbackColor] preserves the control's existing filled appearance.
  */
 @Composable
+private fun themeGlassTint(): Color {
+    val surface = MaterialTheme.colorScheme.surface
+    val isAccentTheme = MaterialTheme.colorScheme.primary != Color.White &&
+        MaterialTheme.colorScheme.primary != Color(0xFF111116)
+    if (isAccentTheme) return surface
+    return if (surface.luminance() > 0.5f) Color(0xFFFAFAFA) else Color(0xFF121212)
+}
+
+@Composable
 fun Modifier.lightweightLiquidGlass(
     shape: CornerBasedShape,
     fallbackColor: Color,
 ): Modifier {
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
-    val glassTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
-        Color(0xFFFAFAFA)
-    } else {
-        Color(0xFF121212)
-    }
+    val glassTint = themeGlassTint()
     val shapeProvider = ShapeProvider { shape }
 
     return clip(shape)
@@ -232,12 +237,7 @@ fun Modifier.liquidGlass(
     val blurPx = with(density) { blurRadiusDp.dp.toPx() } * resolutionScale
     val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() } * resolutionScale
     val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() } * resolutionScale
-    val themeTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
-        Color(0xFFFAFAFA)
-    } else {
-        Color(0xFF121212)
-    }
-    val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = SURFACE_OPACITY)
+    val surfaceTintColor = surfaceTint ?: themeGlassTint().copy(alpha = SURFACE_OPACITY)
 
     return drawBackdrop(
         backdrop = backdrop,

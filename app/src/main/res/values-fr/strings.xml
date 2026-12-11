@@ -1663,4 +1663,11 @@
     <string name="music_moments_test_sent">Notification test envoyée</string>
     <string name="music_moments_permission_needed">L’autorisation de notification est requise pour Music Moments</string>
     <string name="music_moments_permission_denied_settings">Activez d’abord les notifications dans les paramètres de l’application</string>
+
+    <string name="startup_splash">Animation de démarrage</string>
+    <string name="splash_mode_cinematic">Cinématique</string>
+    <string name="splash_mode_cinematic_subtitle">Carrousel de pochettes 3,2 s et animation d’onde</string>
+    <string name="splash_mode_short">Révélation rapide</string>
+    <string name="splash_mode_short_subtitle">Apparition brève du logo pour un accès plus rapide</string>
+    <string name="splash_mode_off_subtitle">Ouvrir directement l’écran d’accueil</string>
 </resources>

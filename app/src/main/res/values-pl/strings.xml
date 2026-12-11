@@ -1709,4 +1709,11 @@
     <string name="music_moments_test_sent">Wysłano powiadomienie testowe</string>
     <string name="music_moments_permission_needed">Do wyświetlania Music Moments wymagane jest uprawnienie do powiadomień</string>
     <string name="music_moments_permission_denied_settings">Najpierw włącz powiadomienia w ustawieniach systemowych aplikacji</string>
+
+    <string name="startup_splash">Animacja startowa</string>
+    <string name="splash_mode_cinematic">Kinowa</string>
+    <string name="splash_mode_cinematic_subtitle">3,2 s karuzela okładek albumów i animacja fali</string>
+    <string name="splash_mode_short">Szybkie odsłonięcie</string>
+    <string name="splash_mode_short_subtitle">Krótsza animacja logo dla szybszego startu</string>
+    <string name="splash_mode_off_subtitle">Przejdź bezpośrednio do ekranu głównego</string>
 </resources>
