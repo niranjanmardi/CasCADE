@@ -1,9 +1,9 @@
 node_modules/
 dist/
-.output/
-.wxt/
+.wrangler/
+.dev.vars
+.env
+.env.*
+!.env.example
 *.tsbuildinfo
-.env.local
-
-# Built extension zips (web/extension: pnpm package)
-app/public/downloads/
+public/downloads/*.apk

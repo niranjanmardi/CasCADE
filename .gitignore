@@ -35,6 +35,18 @@ keystore.properties
 *.jks
 *.keystore
 
+# Environment secrets — keep local secrets untracked
+.env
+.env.*
+!.env.example
+
+# Web / Node / Cloudflare build artifacts
+node_modules/
+web/node_modules/
+web/dist/
+web/.wrangler/
+.wrangler/
+
 # Project scratch / debug artifacts
 .shots/
 .tmp_verify/

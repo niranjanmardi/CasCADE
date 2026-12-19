@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <linearGradient id="ogBg" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF8F3" />
+      <stop offset="50%" stop-color="#FFE6D4" />
+      <stop offset="100%" stop-color="#FFD0C7" />
+    </linearGradient>
+    <linearGradient id="ogAccent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF8A00" />
+      <stop offset="100%" stop-color="#E52325" />
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#ogBg)" />
+  <circle cx="180" cy="120" r="240" fill="#FF8A00" opacity="0.16" />
+  <circle cx="1050" cy="520" r="260" fill="#E52325" opacity="0.16" />
+  <g transform="translate(100,190)">
+    <rect x="0" y="34" width="10" height="44" rx="5" fill="url(#ogAccent)" opacity="0.7" />
+    <rect x="20" y="18" width="10" height="76" rx="5" fill="url(#ogAccent)" opacity="0.85" />
+    <rect x="40" y="0" width="10" height="112" rx="5" fill="url(#ogAccent)" />
+    <rect x="60" y="22" width="10" height="68" rx="5" fill="url(#ogAccent)" opacity="0.9" />
+    <rect x="80" y="40" width="10" height="32" rx="5" fill="url(#ogAccent)" opacity="0.7" />
+  </g>
+  <text x="100" y="370" fill="#1C1C1E" font-family="DM Sans, Arial, sans-serif" font-size="88" font-weight="800">CasCade</text>
+  <text x="100" y="435" fill="#E52325" font-family="DM Sans, Arial, sans-serif" font-size="38" font-weight="700">Music. Mood. Movement.</text>
+  <text x="100" y="492" fill="#52525B" font-family="DM Sans, Arial, sans-serif" font-size="26" font-weight="500">Official Android App v1.5.0 • Personalized Artists, Videos &amp; CasCade Wrapped</text>
+</svg>

@@ -1,0 +1,17 @@
+export const SITE_CONFIG = {
+  brandName: 'CasCade',
+  projectName: 'CasCade Official',
+  tagline: 'Music. Mood. Movement.',
+  secondaryTagline: 'Your Music. Your Mood. Your CasCade.',
+  developerName: 'Niranjan V',
+  githubUsername: 'niranjanmardi',
+  githubRepoUrl: import.meta.env.VITE_GITHUB_REPO_URL || 'https://github.com/niranjanmardi/CasCADE',
+  siteUrl:
+    import.meta.env.VITE_SITE_URL ||
+    (typeof window !== 'undefined' ? window.location.origin : 'https://cascade-official.pages.dev'),
+  apkDownloadUrl:
+    import.meta.env.VITE_APK_DOWNLOAD_URL ||
+    'https://github.com/niranjanmardi/CasCADE/releases/download/v1.5.0/CasCade-v1.5.0-ARM64.apk',
+  contactEmail: import.meta.env.VITE_CONTACT_EMAIL || 'mardidravik@gmail.com',
+  apiBaseUrl: import.meta.env.VITE_API_BASE_URL || '/api',
+} as const;

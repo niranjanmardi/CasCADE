@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+:root {
+  --cascade-bg: #fff8f3;
+  --cascade-surface: rgba(255, 255, 255, 0.78);
+  --cascade-border: rgba(229, 35, 37, 0.14);
+  --cascade-orange: #ff8a00;
+  --cascade-warm: #ff6b00;
+  --cascade-red: #e52325;
+  --cascade-deep: #d62828;
+  --cascade-ink: #1c1c1e;
+  --cascade-muted: #52525b;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background-color: var(--cascade-bg);
+  color: var(--cascade-ink);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 8% 8%, rgba(255, 173, 104, 0.34), transparent 42%),
+    radial-gradient(circle at 92% 18%, rgba(255, 101, 85, 0.22), transparent 38%),
+    radial-gradient(circle at 50% 90%, rgba(255, 149, 0, 0.14), transparent 48%),
+    #fff8f3;
+  color: var(--cascade-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: 'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif;
+}
+
+.glass-panel {
+  background: rgba(255, 255, 255, 0.74);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow:
+    0 14px 40px -18px rgba(214, 40, 40, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.cascade-gradient-text {
+  background: linear-gradient(110deg, #e52325 0%, #ff6b00 52%, #ff9500 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.cascade-btn-primary {
+  background: linear-gradient(120deg, #e52325 0%, #ff6b00 55%, #ff9500 100%);
+  color: #ffffff;
+  box-shadow: 0 12px 26px -8px rgba(229, 35, 37, 0.45);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.cascade-btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 16px 30px -8px rgba(229, 35, 37, 0.54);
+}
+
+@keyframes waveBounce {
+  0%, 100% {
+    transform: scaleY(0.45);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.animate-wave-bar {
+  transform-origin: center;
+  animation: waveBounce 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-wave-bar {
+    animation: none;
+  }
+}
