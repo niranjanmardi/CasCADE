@@ -1,0 +1,56 @@
+# Render Blueprint for CasCade Official (Frontend Static Site + Node API + PostgreSQL)
+
+databases:
+  - name: cascade-official-db
+    databaseName: cascade_official
+    user: cascade_user
+    plan: free
+    region: singapore
+
+services:
+  - type: web
+    name: cascade-official-api
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: web/server
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cascade-official-db
+          property: connectionString
+      - key: CORS_ORIGIN
+        value: https://cascade-official.onrender.com
+      - key: ADMIN_PASSWORD_HASH
+        sync: false
+      - key: ADMIN_TOKEN_SECRET
+        generateValue: true
+      - key: RATE_LIMIT_SALT
+        generateValue: true
+
+  - type: web
+    name: cascade-official
+    runtime: static
+    rootDir: web
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
+    staticPublishPath: dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_SITE_URL
+        value: https://cascade-official.onrender.com
+      - key: VITE_API_BASE_URL
+        value: https://cascade-official-api.onrender.com/api
+      - key: VITE_APK_DOWNLOAD_URL
+        value: https://github.com/niranjanmardi/CasCADE/releases/download/v1.5.0/CasCade-v1.5.0-ARM64.apk
+      - key: VITE_GITHUB_REPO_URL
+        value: https://github.com/niranjanmardi/CasCADE
+      - key: VITE_CONTACT_EMAIL
+        value: mardidravik@gmail.com
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

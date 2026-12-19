@@ -1,15 +1,18 @@
 name: Web
 
-# CasCade Official Website (web/): typecheck, unit tests, and Vite production build.
+# CasCade Official Website (web/) and Render PostgreSQL API (web/server/):
+# verify TypeScript, unit/integration tests, and production builds on every change.
 on:
   push:
     branches: [main]
     paths:
       - 'web/**'
+      - 'render.yaml'
       - '.github/workflows/web.yml'
   pull_request:
     paths:
       - 'web/**'
+      - 'render.yaml'
       - '.github/workflows/web.yml'
 
 concurrency:
@@ -17,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  web:
+  frontend:
     name: CasCade Website · typecheck, test, build
     runs-on: ubuntu-latest
     defaults:
@@ -47,3 +50,28 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  backend-api:
+    name: CasCade Render API · typecheck, integration tests, build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web/server
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install
+        run: npm install
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Integration Tests
+        run: npm test
+
+      - name: Build
+        run: npm run build

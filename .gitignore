@@ -40,10 +40,12 @@ keystore.properties
 .env.*
 !.env.example
 
-# Web / Node / Cloudflare build artifacts
+# Web / Node / Cloudflare / Render build artifacts
 node_modules/
 web/node_modules/
 web/dist/
+web/server/node_modules/
+web/server/dist/
 web/.wrangler/
 .wrangler/
 

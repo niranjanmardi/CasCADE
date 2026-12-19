@@ -51,9 +51,9 @@ The complete source code for **CasCade Official** lives in [`web/`](web/README.m
 
 - **Landing Sections:** Hero (`Music. Mood. Movement.`), About CasCade, Interactive Feature Showcase, Responsive Screenshot Gallery, What's New, Roadmap, FAQ, App Compatibility, and Contact.
 - **Download Center:** Version metadata, verified SHA-256 checksum & verification commands, mobile download QR code, share links, and release history.
-- **Backend & Admin Dashboard (`web/backend/` + `web/functions/`):** Cloudflare Workers + D1 SQLite API for download click/completion tracking, moderated user reviews, bug reports, feature suggestions, and HMAC-protected administrator authentication (`/admin`).
+- **Backend & Admin Dashboard (`web/server/`):** Node.js 22+ API service + **Render PostgreSQL** (`web/server/database/0001_init.sql`) for download click/completion tracking, moderated user reviews, bug reports, feature suggestions, and HMAC-protected administrator authentication (`/admin`). *(Legacy Cloudflare Workers/D1 files are retained alongside during migration verification.)*
 
-*Note: Production deployment configuration for Cloudflare Pages + D1 is included in [`web/wrangler.toml`](web/wrangler.toml) and documented in [`web/README.md`](web/README.md).*
+*Note: Render Static Site, Web Service, and PostgreSQL Blueprint configuration lives in [`render.yaml`](render.yaml) and is documented in [`web/README.md`](web/README.md).*
 
 ---
 
@@ -63,7 +63,7 @@ The complete source code for **CasCade Official** lives in [`web/`](web/README.m
 |---|---|
 | **Android App (`app/`, `shared/`, `sharedUi/`)** | Kotlin, Jetpack Compose, Material 3, Media3 / ExoPlayer, Haze, Room / SharedPreferences, C++/NDK DSP |
 | **Official Website (`web/`)** | React 19, TypeScript, Vite, Tailwind CSS v4, React Router 7, Vitest, `qrcode` |
-| **Website API & DB (`web/backend/`)** | Cloudflare Pages Functions, Cloudflare Workers, Cloudflare D1 (SQLite) |
+| **Website API & DB (`web/server/`)** | Node.js 22 HTTP API, `pg` driver, **Render Managed PostgreSQL** ([`render.yaml`](render.yaml)) |
 | **Listen Together Server (`backend/`)** | Go, WebSockets (`render.yaml` deployment blueprint) |
 
 ---
@@ -97,7 +97,7 @@ The complete source code for **CasCade Official** lives in [`web/`](web/README.m
    corepack pnpm test
    corepack pnpm build
    ```
-3. Deploy to Cloudflare Pages + D1 by following [`web/README.md`](web/README.md).
+3. Deploy the Static Site, Node API, and PostgreSQL database on **Render** using [`render.yaml`](render.yaml) and [`web/README.md`](web/README.md).
 
 ---
 

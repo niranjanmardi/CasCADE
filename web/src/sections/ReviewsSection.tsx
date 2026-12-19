@@ -130,7 +130,7 @@ export function ReviewsSection() {
             Real listener reviews &amp; ratings
           </h2>
           <p className="text-sm text-zinc-600 sm:text-base">
-            Every review is stored in D1 and goes through moderator approval before public display.
+            Every review is stored in PostgreSQL and goes through moderator approval before public display.
           </p>
         </div>
 
@@ -300,7 +300,7 @@ export function ReviewsSection() {
                 <p className="mt-2 text-sm text-zinc-600">
                   {data.liveFromApi
                     ? 'Be the first listener to share feedback on CasCade v1.5.0!'
-                    : 'Reviews load from the live Cloudflare D1 API once connected. Submit the form once deployed and approved in Admin.'}
+                    : 'Reviews load from the live PostgreSQL API once connected. Submit the form once deployed and approved in Admin.'}
                 </p>
               </GlassCard>
             ) : (

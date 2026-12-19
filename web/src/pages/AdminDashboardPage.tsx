@@ -139,7 +139,7 @@ export function AdminDashboardPage() {
               CasCade Official Dashboard
             </h1>
             <p className="mt-1 text-xs text-zinc-600">
-              Authorized via Cloudflare Worker HMAC secrets (`ADMIN_PASSWORD_HASH` / `ADMIN_TOKEN_SECRET`).
+              Authorized via server-side HMAC secrets (`ADMIN_PASSWORD_HASH` / `ADMIN_TOKEN_SECRET`).
             </p>
 
             <form onSubmit={handleLogin} className="mt-6 space-y-4">

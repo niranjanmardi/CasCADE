@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /admin
 
-Sitemap: https://cascade-official.pages.dev/sitemap.xml
+Sitemap: https://cascade-official.onrender.com/sitemap.xml
