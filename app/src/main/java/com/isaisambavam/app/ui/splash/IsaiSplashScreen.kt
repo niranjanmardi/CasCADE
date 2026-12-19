@@ -3,9 +3,21 @@ package com.isaisambavam.app.ui.splash
 import android.animation.ValueAnimator
 import android.content.Context
 import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -13,23 +25,32 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -41,6 +62,8 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -49,16 +72,25 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.isaisambavam.app.R
+import com.isaisambavam.app.data.personal.PersonalProfileState
+import com.isaisambavam.app.data.personal.PersonalProfileStore
+import com.isaisambavam.app.data.personal.RecommendationLanguageMode
+import com.isaisambavam.app.data.personal.WrappedAnalytics
+import com.isaisambavam.app.data.personal.WrappedPeriod
 import com.isaisambavam.app.data.settings.AppSettings
 import com.isaisambavam.app.data.settings.SplashMode
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -114,6 +146,12 @@ internal object SplashTimeline {
         tMs <= 900f -> 1f
         tMs < 1300f -> lerp(1f, 0.74f, easeInCubic((tMs - 900f) / 400f))
         else -> 0.74f
+    }
+
+    /** Smooth full-screen artwork zoom across Phase 1 (0..1300 ms). */
+    fun fullScreenArtScale(tMs: Float): Float {
+        val f = (tMs / 1300f).coerceIn(0f, 1f)
+        return lerp(0.96f, 1.12f, easeOutCubic(f))
     }
 
     /** Normalized horizontal distance multiplier accelerating across 0..1300 ms. */
@@ -219,6 +257,7 @@ internal object SplashTimeline {
  * Full-screen cinematic music carousel + kinetic typography splash screen.
  * Runs concurrently above the initializing Home screen and removes itself on completion.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun IsaiSplashScreen(
     mode: SplashMode = SplashMode.CINEMATIC,
@@ -230,13 +269,42 @@ fun IsaiSplashScreen(
     val systemAnimatorsEnabled = remember(context) { areSystemAnimationsEnabled(context) }
     val reducedMotion = reduceAnimation || !systemAnimatorsEnabled
 
-    val timelineMs = remember { Animatable(if (reducedMotion) 2850f else 0f) }
+    val profile by PersonalProfileStore.state.collectAsStateWithLifecycle()
+    val listeningAge by produceState<Int?>(
+        initialValue = WrappedAnalytics.cachedMusicAge(),
+        profile,
+    ) {
+        if (value == null && profile.analyticsEnabled) {
+            value = withContext(Dispatchers.IO) {
+                runCatching {
+                    WrappedAnalytics.buildReport(
+                        period = WrappedPeriod.YEARLY,
+                        profile = profile,
+                        enrichMissingMetadata = false,
+                    ).musicAge.takeIf { it.eligible }?.musicAge
+                }.getOrNull()
+            }
+        }
+    }
+    val selectedLangLabels = remember(profile.preferredLanguages, profile.recommendationMode) {
+        if (profile.recommendationMode == RecommendationLanguageMode.ALL) {
+            emptyList()
+        } else {
+            profile.preferredLanguages.map { it.englishName }.filter { it.isNotBlank() }
+        }
+    }
+    val hasPersonalization = profile.onboardingCompleted && (
+        profile.displayName.isNotBlank() ||
+            listeningAge != null ||
+            profile.selectedArtists.isNotEmpty() ||
+            selectedLangLabels.isNotEmpty()
+        )
 
+    val timelineMs = remember { Animatable(if (reducedMotion) 2850f else 0f) }
+    var stage by remember { mutableIntStateOf(if (reducedMotion) 5 else 0) }
     val density = LocalDensity.current
-    val musicOffsetPx = remember(density) { with(density) { 28.dp.toPx() } }
     val byNiranjanOffsetPx = remember(density) { with(density) { 12.dp.toPx() } }
 
-    // Pre-bake offline abstract cover art once for Phase 1 so scrolling is single-blit per card.
     val rowOneBitmaps = remember {
         SplashArtworkCatalog.rowOne.map { SplashArtworkCatalog.renderCoverBitmap(it) }
     }
@@ -247,24 +315,14 @@ fun IsaiSplashScreen(
         SplashArtworkCatalog.rowThree.map { SplashArtworkCatalog.renderCoverBitmap(it) }
     }
 
-    val isaiBrush = remember {
-        Brush.linearGradient(
-            colors = listOf(SplashPrimaryRed, SplashPrimaryOrange),
-        )
-    }
-    val waveformBrush = remember {
-        Brush.verticalGradient(
-            colors = listOf(SplashWaveformTop, SplashWaveformBottom),
-        )
-    }
-
-    LaunchedEffect(mode, reducedMotion) {
+    LaunchedEffect(mode, reducedMotion, hasPersonalization) {
         if (mode == SplashMode.OFF) {
             SplashSession.completedThisProcess = true
             onFinished()
             return@LaunchedEffect
         }
         if (reducedMotion) {
+            stage = 5
             timelineMs.snapTo(2850f)
             delay(280L)
             timelineMs.animateTo(
@@ -276,6 +334,7 @@ fun IsaiSplashScreen(
             return@LaunchedEffect
         }
         if (mode == SplashMode.SHORT) {
+            stage = 5
             timelineMs.snapTo(1800f)
             timelineMs.animateTo(
                 targetValue = SplashTimeline.TOTAL_DURATION_MS,
@@ -288,6 +347,28 @@ fun IsaiSplashScreen(
             onFinished()
             return@LaunchedEffect
         }
+        if (hasPersonalization) {
+            // Personalized staggered startup showcase running concurrently with Home warm-up.
+            stage = 1 // Waveform + CasCade logo
+            timelineMs.snapTo(1800f)
+            delay(360L)
+            stage = 2 // User name
+            delay(380L)
+            stage = 3 // Listening Age
+            delay(380L)
+            stage = 4 // Favourite artists
+            delay(420L)
+            stage = 5 // Selected music languages + "by Niranjan"
+            delay(850L)
+            timelineMs.animateTo(
+                targetValue = SplashTimeline.TOTAL_DURATION_MS,
+                animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+            )
+            SplashSession.completedThisProcess = true
+            onFinished()
+            return@LaunchedEffect
+        }
+
         timelineMs.snapTo(0f)
         timelineMs.animateTo(
             targetValue = SplashTimeline.TOTAL_DURATION_MS,
@@ -300,64 +381,85 @@ fun IsaiSplashScreen(
         onFinished()
     }
 
+    val waveInfinite = rememberInfiniteTransition(label = "splashWaveInfinite")
+    val ambientWavePulse by waveInfinite.animateFloat(
+        initialValue = 0.88f,
+        targetValue = 1.14f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(950, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "splashWavePulse",
+    )
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .graphicsLayer { alpha = SplashTimeline.overlayAlpha(timelineMs.value) }
             .background(SplashBaseColor)
-            .semantics { contentDescription = "ISAI Sambavam by Niranjan" },
+            .semantics { contentDescription = "CasCade by Niranjan" },
         contentAlignment = Alignment.Center,
     ) {
-        val cardSize = (maxWidth * 0.27f).coerceIn(88.dp, 122.dp)
-        val screenWidthPx = with(density) { maxWidth.toPx() }
-        val cardSizePx = with(density) { cardSize.toPx() }
-        val cardGap = 12.dp
-        val cardGapPx = with(density) { cardGap.toPx() }
-        val isaiFontSize = if (maxWidth < 360.dp) 64.sp else 78.sp
+        val cardSize = (maxWidth * 0.44f).coerceIn(145.dp, 210.dp)
+        val screenWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
+        val cardSizePx = with(LocalDensity.current) { cardSize.toPx() }
+        val cardGap = 14.dp
+        val cardGapPx = with(LocalDensity.current) { cardGap.toPx() }
+        val cascadeFontSize = if (maxWidth < 360.dp) 52.sp else 64.sp
 
         SplashRadialGlowBackground(
             timeProvider = { timelineMs.value },
             modifier = Modifier.fillMaxSize(),
         )
 
-        if (mode == SplashMode.CINEMATIC && !reducedMotion) {
-            SplashArtworkCarousel(
-                rowOne = rowOneBitmaps,
-                rowTwo = rowTwoBitmaps,
-                rowThree = rowThreeBitmaps,
-                cardSize = cardSize,
-                cardGap = cardGap,
-                cardStepPx = cardSizePx + cardGapPx,
-                screenWidthPx = screenWidthPx,
-                timeProvider = { timelineMs.value },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clipToBounds(),
+        if (hasPersonalization && mode == SplashMode.CINEMATIC) {
+            PersonalizedStartupContent(
+                profile = profile,
+                listeningAge = listeningAge,
+                selectedLanguageLabels = selectedLangLabels,
+                stage = stage,
+                reducedMotion = reducedMotion,
+                logoFontSize = cascadeFontSize,
+                wavePulse = if (reducedMotion) 1f else ambientWavePulse,
             )
+        } else {
+            if (mode == SplashMode.CINEMATIC && !reducedMotion) {
+                SplashArtworkCarousel(
+                    rowOne = rowOneBitmaps,
+                    rowTwo = rowTwoBitmaps,
+                    rowThree = rowThreeBitmaps,
+                    cardSize = cardSize,
+                    cardGap = cardGap,
+                    cardStepPx = cardSizePx + cardGapPx,
+                    screenWidthPx = screenWidthPx,
+                    timeProvider = { timelineMs.value },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clipToBounds()
+                        .graphicsLayer {
+                            val s = SplashTimeline.fullScreenArtScale(timelineMs.value)
+                            scaleX = s
+                            scaleY = s
+                        },
+                )
+            }
 
-            // Phase 2: Kinetic "MUSIC." typography (1300-1800 ms)
-            Text(
-                text = "MUSIC.",
-                style = TextStyle(
-                    color = SplashMusicColor,
-                    fontFamily = SplashDisplayFont,
-                    fontWeight = FontWeight.W900,
-                    fontSize = 60.sp,
-                    letterSpacing = (-2.2).sp,
-                    textAlign = TextAlign.Center,
-                ),
-                textAlign = TextAlign.Center,
+            CasCadeWaveformLogo(
+                fontSize = cascadeFontSize,
+                waveAmplitudeScale = { if (reducedMotion) 1f else ambientWavePulse },
                 modifier = Modifier
                     .padding(horizontal = 24.dp)
                     .graphicsLayer {
                         val t = timelineMs.value
-                        alpha = SplashTimeline.musicAlpha(t)
-                        translationY = SplashTimeline.musicTranslationFactor(t) * musicOffsetPx
+                        alpha = SplashTimeline.logoAlpha(t)
+                        val s = SplashTimeline.logoScale(t)
+                        scaleX = s
+                        scaleY = s
                     },
             )
         }
 
-        // Phases 3, 4 & 5: Waveform + ISAI SAMBAVAM Pop + by Niranjan reveal
+        // Bottom-center "by Niranjan" reveal
         val byNiranjanText = remember {
             buildAnnotatedString {
                 withStyle(SpanStyle(fontWeight = FontWeight.W500)) {
@@ -368,78 +470,257 @@ fun IsaiSplashScreen(
                 }
             }
         }
-
-        Column(
+        Text(
+            text = byNiranjanText,
+            style = TextStyle(
+                color = SplashByNiranjanColor,
+                fontFamily = SplashDisplayFont,
+                fontSize = 20.sp,
+                letterSpacing = 1.6.sp,
+                textAlign = TextAlign.Center,
+            ),
+            maxLines = 1,
+            textAlign = TextAlign.Center,
             modifier = Modifier
-                .fillMaxWidth()
-                .systemBarsPadding()
-                .padding(horizontal = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.graphicsLayer {
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 32.dp)
+                .graphicsLayer {
                     val t = timelineMs.value
-                    alpha = SplashTimeline.logoAlpha(t)
-                    val s = SplashTimeline.logoScale(t)
-                    scaleX = s
-                    scaleY = s
+                    alpha = if (hasPersonalization && stage >= 2) 1f else SplashTimeline.byNiranjanAlpha(t)
+                    translationY = if (hasPersonalization) 0f else SplashTimeline.byNiranjanTranslationFactor(t) * byNiranjanOffsetPx
                 },
-            ) {
-                SplashWaveformIcon(
-                    brush = waveformBrush,
-                    timeProvider = { timelineMs.value },
-                )
-                Spacer(modifier = Modifier.height(18.dp))
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PersonalizedStartupContent(
+    profile: PersonalProfileState,
+    listeningAge: Int?,
+    selectedLanguageLabels: List<String>,
+    stage: Int,
+    reducedMotion: Boolean,
+    logoFontSize: androidx.compose.ui.unit.TextUnit,
+    wavePulse: Float,
+) {
+    val logoPop = remember { Animatable(if (reducedMotion) 1f else 0.68f) }
+    LaunchedEffect(reducedMotion) {
+        if (!reducedMotion) {
+            logoPop.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.56f, stiffness = Spring.StiffnessMediumLow),
+            )
+        } else {
+            logoPop.snapTo(1f)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        // 1. CasCade waveform logo reveal
+        AnimatedVisibility(
+            visible = stage >= 1,
+            enter = fadeIn(tween(340)) + scaleIn(
+                initialScale = 0.78f,
+                animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
+            ),
+        ) {
+            CasCadeWaveformLogo(
+                fontSize = logoFontSize,
+                waveAmplitudeScale = { wavePulse },
+                modifier = Modifier.graphicsLayer {
+                    scaleX = logoPop.value
+                    scaleY = logoPop.value
+                },
+            )
+        }
+
+        // 2. Actual user name reveal
+        AnimatedVisibility(
+            visible = stage >= 2 && profile.displayName.isNotBlank(),
+            enter = fadeIn(tween(320)) + slideInVertically(
+                initialOffsetY = { it / 2 },
+                animationSpec = spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow),
+            ),
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "ISAI",
+                    text = "WELCOME BACK",
+                    color = SplashByNiranjanColor.copy(alpha = 0.8f),
+                    fontFamily = SplashDisplayFont,
+                    fontWeight = FontWeight.W700,
+                    fontSize = 11.5.sp,
+                    letterSpacing = 2.2.sp,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = profile.displayName.trim(),
                     style = TextStyle(
-                        brush = isaiBrush,
+                        brush = Brush.horizontalGradient(listOf(SplashPrimaryRed, SplashPrimaryOrange)),
                         fontFamily = SplashDisplayFont,
                         fontWeight = FontWeight.W900,
-                        fontSize = isaiFontSize,
-                        letterSpacing = 7.sp,
-                        textAlign = TextAlign.Center,
+                        fontSize = 32.sp,
                     ),
                     maxLines = 1,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "SAMBAVAM",
-                    style = TextStyle(
-                        color = SplashSambavamColor,
-                        fontFamily = SplashDisplayFont,
-                        fontWeight = FontWeight.W900,
-                        fontSize = 34.sp,
-                        letterSpacing = 1.sp,
-                        textAlign = TextAlign.Center,
-                    ),
-                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
             }
+        }
 
-            Spacer(modifier = Modifier.height(22.dp))
+        // 3. Actual persisted Listening Age reveal
+        AnimatedVisibility(
+            visible = stage >= 3 && listeningAge != null,
+            enter = fadeIn(tween(300)) + scaleIn(
+                initialScale = 0.82f,
+                animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMedium),
+            ),
+        ) {
+            listeningAge?.let { age ->
+                Surface(
+                    shape = CircleShape,
+                    color = Color.White.copy(alpha = 0.76f),
+                    border = BorderStroke(1.dp, SplashPrimaryOrange.copy(alpha = 0.45f)),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "LISTENING AGE",
+                            color = SplashByNiranjanColor,
+                            fontFamily = SplashDisplayFont,
+                            fontWeight = FontWeight.W800,
+                            fontSize = 11.sp,
+                            letterSpacing = 1.4.sp,
+                        )
+                        Text(
+                            text = age.toString(),
+                            style = TextStyle(
+                                brush = Brush.linearGradient(listOf(SplashPrimaryRed, SplashPrimaryOrange)),
+                                fontFamily = SplashDisplayFont,
+                                fontWeight = FontWeight.W900,
+                                fontSize = 20.sp,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
 
-            Text(
-                text = byNiranjanText,
-                style = TextStyle(
-                    color = SplashByNiranjanColor,
+        // 4. Actual Favourite Artists reveal
+        AnimatedVisibility(
+            visible = stage >= 4 && profile.selectedArtists.isNotEmpty(),
+            enter = fadeIn(tween(320)) + slideInVertically(
+                initialOffsetY = { it / 3 },
+                animationSpec = spring(dampingRatio = 0.76f, stiffness = Spring.StiffnessMediumLow),
+            ),
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "YOUR FAVOURITE ARTISTS",
+                    color = Color(0xFF4A251D).copy(alpha = 0.75f),
                     fontFamily = SplashDisplayFont,
-                    fontSize = 25.sp,
-                    letterSpacing = 2.sp,
-                    textAlign = TextAlign.Center,
-                ),
-                maxLines = 1,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.graphicsLayer {
-                    val t = timelineMs.value
-                    alpha = SplashTimeline.byNiranjanAlpha(t)
-                    translationY = SplashTimeline.byNiranjanTranslationFactor(t) * byNiranjanOffsetPx
-                },
-            )
+                    fontWeight = FontWeight.W700,
+                    fontSize = 10.5.sp,
+                    letterSpacing = 1.6.sp,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    profile.selectedArtists.take(4).forEach { artist ->
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.White.copy(alpha = 0.80f),
+                            border = BorderStroke(1.dp, SplashPrimaryRed.copy(alpha = 0.25f)),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(start = 5.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                if (!artist.thumbnailUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = artist.thumbnailUrl,
+                                        contentDescription = artist.name,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(CircleShape),
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .background(Brush.linearGradient(listOf(SplashPrimaryRed, SplashPrimaryOrange))),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = artist.name.firstOrNull()?.uppercase() ?: "A",
+                                            color = Color.White,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.W800,
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = artist.name,
+                                    color = Color(0xFF1E110E),
+                                    fontFamily = SplashDisplayFont,
+                                    fontWeight = FontWeight.W600,
+                                    fontSize = 12.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. Actual Selected Music Languages reveal
+        AnimatedVisibility(
+            visible = stage >= 5 && selectedLanguageLabels.isNotEmpty(),
+            enter = fadeIn(tween(300)) + slideInVertically(
+                initialOffsetY = { it / 3 },
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+            ),
+        ) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                selectedLanguageLabels.take(4).forEach { lang ->
+                    Surface(
+                        shape = CircleShape,
+                        color = SplashPrimaryOrange.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, SplashPrimaryOrange.copy(alpha = 0.42f)),
+                    ) {
+                        Text(
+                            text = lang,
+                            color = SplashByNiranjanColor,
+                            fontFamily = SplashDisplayFont,
+                            fontWeight = FontWeight.W700,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -622,6 +903,67 @@ private fun CarouselRow(
         layout(viewportWidth, placeable.height) {
             placeable.placeRelative(startX, 0)
         }
+    }
+}
+
+/**
+ * CasCade brand mark: organic coral-red vertical waveform bars behind bold black editorial Serif "CasCade".
+ */
+@Composable
+fun CasCadeWaveformLogo(
+    modifier: Modifier = Modifier,
+    fontSize: androidx.compose.ui.unit.TextUnit = 52.sp,
+    waveAmplitudeScale: () -> Float = { 1f },
+) {
+    val barHeights = remember {
+        listOf(
+            0.16f, 0.22f, 0.30f, 0.20f, 0.42f, 0.72f, 0.48f, 0.28f, 0.64f, 0.36f,
+            0.22f, 0.14f, 0.24f, 0.88f, 0.40f, 0.66f, 0.56f, 0.32f, 0.20f, 0.78f,
+            0.52f, 0.24f, 0.18f, 0.26f, 0.62f, 0.74f, 0.40f, 0.28f, 0.50f, 0.34f,
+            0.26f, 0.18f,
+        )
+    }
+    val waveColor = Color(0xFFC56760)
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .height((fontSize.value * 1.95f).dp),
+        ) {
+            val count = barHeights.size
+            val slotW = size.width / count
+            val barW = (slotW * 0.42f).coerceIn(2.dp.toPx(), 4.dp.toPx())
+            val amp = waveAmplitudeScale()
+            val centerY = size.height / 2f
+            barHeights.forEachIndexed { idx, ratio ->
+                val maxH = (size.height * 0.96f).coerceAtLeast(1f)
+                val minH = minOf(4.dp.toPx(), maxH)
+                val h = (size.height * ratio * amp).coerceIn(minH, maxH)
+                val x = idx * slotW + (slotW - barW) / 2f
+                drawRoundRect(
+                    color = waveColor,
+                    topLeft = Offset(x, centerY - h / 2f),
+                    size = Size(barW, h),
+                    cornerRadius = CornerRadius(barW / 2f, barW / 2f),
+                )
+            }
+        }
+        Text(
+            text = "CasCade",
+            style = TextStyle(
+                color = Color(0xFF0E0E0E),
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Black,
+                fontSize = fontSize,
+                letterSpacing = (-1.6).sp,
+                textAlign = TextAlign.Center,
+            ),
+            maxLines = 1,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

@@ -410,17 +410,26 @@ object ListeningStats {
     fun updateTrackMetadata(videoId: String, releaseYear: Int?, languageCode: String?) {
         if (!ready || videoId.isBlank()) return
         synchronized(lock) {
-            val entry = open?.tracks?.get(videoId) ?: return
+            val entry = open?.tracks?.get(videoId)
             var changed = false
-            if (entry.releaseYear == null && releaseYear != null) {
-                entry.releaseYear = releaseYear
-                changed = true
+            if (entry != null) {
+                if (entry.releaseYear == null && releaseYear != null) {
+                    entry.releaseYear = releaseYear
+                    changed = true
+                }
+                if (entry.lang == null && languageCode != null) {
+                    entry.lang = languageCode
+                    changed = true
+                }
+                if (changed) {
+                    dirty = true
+                    cached = null
+                    version++
+                }
+            } else if (releaseYear != null || languageCode != null) {
+                cached = null
+                version++
             }
-            if (entry.lang == null && languageCode != null) {
-                entry.lang = languageCode
-                changed = true
-            }
-            if (changed) dirty = true
         }
     }
 

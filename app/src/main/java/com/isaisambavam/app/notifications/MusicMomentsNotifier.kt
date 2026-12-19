@@ -24,7 +24,7 @@ object MusicMomentsNotifier {
     const val NOTIFICATION_ID = 2401
     const val EXTRA_OPEN_HOME = "isaisambavam.openHome"
 
-    private const val NOTIFICATION_TITLE = "ISAI Sambavam \uD83C\uDFB5"
+    private const val NOTIFICATION_TITLE = "CasCade \uD83C\uDFB5"
     private const val ACCENT_ORANGE_ARGB = 0xFFFF6B00.toInt()
 
     fun ensureChannel(context: Context) {

@@ -9,7 +9,15 @@ import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.foundation.Image
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,7 +36,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import com.isaisambavam.app.ui.components.ShelfRow
 import androidx.compose.foundation.lazy.items
@@ -49,21 +59,37 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.sin
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.Folder
@@ -89,6 +115,7 @@ import com.isaisambavam.app.ui.components.PullToRefresh
 import com.isaisambavam.app.ui.components.SHELF_CARD_WIDTH
 import com.isaisambavam.app.ui.components.VideoThumbnails
 import com.isaisambavam.app.ui.components.SearchPlayingBars
+import com.isaisambavam.app.ui.components.ShimmerBox
 import com.isaisambavam.app.ui.components.SignInBanner
 import com.isaisambavam.app.ui.components.feedMoreSkeleton
 import com.isaisambavam.app.ui.components.feedSkeleton
@@ -174,6 +201,8 @@ fun HomeScreen(
     strictLanguageFilterEmpty: Boolean = false,
     onUsePreferredLanguages: (() -> Unit)? = null,
     onIncludeUnknownLanguages: (() -> Unit)? = null,
+    featuredArtists: List<ShelfItem> = emptyList(),
+    wrappedFooter: (LazyListScope.(LazyListState) -> Unit)? = null,
 ) {
     // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
     val feedReady = state !is UiState.Loading
@@ -185,105 +214,162 @@ fun HomeScreen(
     // LocalArtworkScrolling for why that is asked rather than provided.
     PausedWhileScrolling(listState) {
 
+    val pullFraction = pullState.distanceFraction.let {
+        if (it.isNaN() || it.isInfinite()) 0f else it.coerceIn(0f, 1.6f)
+    }
+    var refreshClosing by remember { mutableStateOf(false) }
+    var wasRefreshing by remember { mutableStateOf(false) }
+    LaunchedEffect(refreshing) {
+        if (refreshing) {
+            wasRefreshing = true
+            refreshClosing = false
+        } else if (wasRefreshing) {
+            refreshClosing = true
+            delay(280L)
+            refreshClosing = false
+            wasRefreshing = false
+        }
+    }
+
+    val revealTargetDp = when {
+        refreshing || refreshClosing -> PULL_REFRESH_SLOT_HEIGHT
+        pullFraction > 0.01f -> {
+            val base = PULL_REFRESH_SLOT_HEIGHT * pullFraction.coerceAtMost(1f)
+            val overshoot = 28.dp * (pullFraction - 1f).coerceAtLeast(0f)
+            base + overshoot
+        }
+        else -> 0.dp
+    }
+    val isDraggingDown = !refreshing && !refreshClosing && pullFraction > 0.01f
+    val revealHeightDp by animateDpAsState(
+        targetValue = revealTargetDp,
+        animationSpec = if (isDraggingDown) {
+            spring(stiffness = Spring.StiffnessHigh, dampingRatio = Spring.DampingRatioNoBouncy)
+        } else {
+            spring(dampingRatio = 0.72f, stiffness = 320f)
+        },
+        label = "homePullRevealHeight",
+    )
+    val density = LocalDensity.current
+    val revealHeightPx = with(density) { revealHeightDp.toPx() }
+    val revealProgress = (revealHeightDp / PULL_REFRESH_SLOT_HEIGHT).coerceIn(0f, 1.4f)
+    val topFeedPadding = if (title != null) {
+        (contentPadding.calculateTopPadding() - HOME_TITLE_LIFT).coerceAtLeast(0.dp)
+    } else {
+        contentPadding.calculateTopPadding()
+    }
+
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
         state = pullState,
         modifier = modifier,
     ) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            // The heading sits higher than the other tabs' first row: pull the
-            // whole feed up by [HOME_TITLE_LIFT] with it.
-            contentPadding = if (title != null) {
-                PaddingValues(
-                    top = (contentPadding.calculateTopPadding() - HOME_TITLE_LIFT).coerceAtLeast(0.dp),
-                    bottom = contentPadding.calculateBottomPadding(),
+        Box(modifier = Modifier.fillMaxSize()) {
+            val verticalEntries = remember(state, topPicks, onMoodClick != null, featuredArtists) {
+                val shelves = (state as? UiState.Success)?.data.orEmpty()
+                buildInstagramHomeEntries(
+                    shelves = shelves,
+                    topPicks = topPicks,
+                    includeMoods = onMoodClick != null,
+                    featuredArtists = featuredArtists,
                 )
-            } else {
-                contentPadding
-            },
-        ) {
-            if (title != null) {
-                item { HomeTitle(title, replayYear) }
             }
-            if (personalGreetingPrimary != null) {
-                item(key = "personal-greeting") {
-                    PersonalHomeGreetingBar(
-                        primary = personalGreetingPrimary,
-                        secondary = personalGreetingSecondary,
-                        profileInitials = profileInitials,
-                        onProfileClick = onProfileClick,
-                        languageLabel = languageSummaryLabel,
-                        onLanguageClick = onLanguageShortcutClick,
-                    )
-                }
-            }
-            if (showWrappedPromo && onWrappedPromoClick != null) {
-                item(key = "isai-wrapped-promo") {
-                    IsaiWrappedHomePromoCard(onClick = onWrappedPromoClick)
-                }
-            }
-            if (!signedIn && onSignIn != null) {
-                item {
-                    // Read in this item, so a scroll starting or ending
-                    // recomposes the banner alone.
-                    SignInBanner(
-                        onSignIn = onSignIn,
-                        modifier = Modifier.padding(bottom = 8.dp),
-                        motion = LocalArtworkMotion.current && !listState.isScrollInProgress,
-                    )
-                }
-            }
-            if (onTopPickClick != null) {
-                when {
-                    !topPicks.isNullOrEmpty() -> item(key = "top-picks") {
-                        TopPicksShelf(
-                            picks = topPicks,
-                            listenerName = listenerName,
-                            onClick = onTopPickClick,
-                            onLongPress = onTopPickLongPress,
+
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { translationY = revealHeightPx },
+                // The heading sits higher than the other tabs' first row: pull the
+                // whole feed up by [HOME_TITLE_LIFT] with it.
+                contentPadding = PaddingValues(
+                    top = topFeedPadding,
+                    bottom = contentPadding.calculateBottomPadding(),
+                ),
+            ) {
+                if (title != null) {
+                    item(key = "home-brand-title") {
+                        HomeTitle(
+                            title = title,
+                            replayYear = replayYear,
+                            brandAlpha = (1f - revealProgress * 2.6f).coerceIn(0f, 1f),
                         )
                     }
-                    topPicks == null && topPicksLoading -> topPicksSkeleton()
                 }
-            }
-            when (state) {
-                is UiState.Loading -> {
-                    if (recentlyPlayedLoading) {
-                        recentlyPlayedSkeleton()
+                if (!signedIn && onSignIn != null) {
+                    item(key = "home-sign-in-banner") {
+                        // Read in this item, so a scroll starting or ending
+                        // recomposes the banner alone.
+                        SignInBanner(
+                            onSignIn = onSignIn,
+                            modifier = Modifier.padding(bottom = 8.dp),
+                            motion = LocalArtworkMotion.current && !listState.isScrollInProgress,
+                        )
                     }
-                    feedSkeleton()
                 }
-                is UiState.Error -> item {
-                    MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
-                }
-                is UiState.Success -> {
-                    if (recentlyPlayedLoading) {
-                        recentlyPlayedSkeleton()
+                when (state) {
+                    is UiState.Loading -> {
+                        verticalPosterSkeleton()
                     }
-                    itemsIndexedShelves(
-                        shelves = state.data,
-                        onMoodClick = onMoodClick,
-                        onMoodsShowAll = onMoodsShowAll,
-                        onItemClick = onItemClick,
-                        onItemLongPress = onItemLongPress,
-                        currentSong = currentSong,
-                        isPlaying = isPlaying,
-                    )
-                    if (strictLanguageFilterEmpty) {
-                        item(key = "strict-language-empty") {
-                            StrictLanguageEmptyCard(
-                                onOpenLanguages = onLanguageShortcutClick,
-                                onUsePreferred = onUsePreferredLanguages,
-                                onIncludeUnknown = onIncludeUnknownLanguages,
-                            )
+                    is UiState.Error -> item(key = "home-error") {
+                        MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
+                    }
+                    is UiState.Success -> {
+                        if (verticalEntries.isEmpty() && topPicksLoading) {
+                            verticalPosterSkeleton()
+                        } else {
+                            items(
+                                items = verticalEntries,
+                                key = { entry -> entry.stableKey },
+                            ) { entry ->
+                                VerticalPosterFeedItem(
+                                    entry = entry,
+                                    currentSong = currentSong,
+                                    isPlaying = isPlaying,
+                                    listenerName = listenerName,
+                                    onItemClick = onItemClick,
+                                    onItemLongPress = onItemLongPress,
+                                    onTopPickClick = onTopPickClick,
+                                    onTopPickLongPress = onTopPickLongPress,
+                                    onMoodClick = onMoodClick,
+                                    onMoodsShowAll = onMoodsShowAll,
+                                )
+                            }
                         }
+                        if (strictLanguageFilterEmpty) {
+                            item(key = "strict-language-empty") {
+                                StrictLanguageEmptyCard(
+                                    onOpenLanguages = onLanguageShortcutClick,
+                                    onUsePreferred = onUsePreferredLanguages,
+                                    onIncludeUnknown = onIncludeUnknownLanguages,
+                                )
+                            }
+                        }
+                        if (loadingMore) {
+                            item(key = "home-loading-more-poster") {
+                                ShimmerBox(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = PAGE_GUTTER, vertical = 10.dp)
+                                        .aspectRatio(1.18f),
+                                    shape = RoundedCornerShape(24.dp),
+                                )
+                            }
+                        }
+                        wrappedFooter?.invoke(this, listState)
                     }
-                    if (loadingMore) feedMoreSkeleton()
                 }
             }
+            CasCadePullRefreshHeader(
+                pullFraction = pullFraction,
+                revealHeightDp = revealHeightDp,
+                topInset = topFeedPadding,
+                refreshing = refreshing,
+                settling = refreshClosing,
+                motionEnabled = artworkMotion,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
         }
     }
 
@@ -304,7 +390,7 @@ fun HomeScreen(
                 val layout = listState.layoutInfo
                 (layout.visibleItemsInfo.lastOrNull()?.index ?: -1) to layout.totalItemsCount
             }.collect { (lastVisible, total) ->
-                if (!loadingMore && total > 0 && lastVisible >= total - 3) loadMore()
+                if (!loadingMore && total > 0 && lastVisible >= total - 4) loadMore()
             }
         }
     }
@@ -513,45 +599,229 @@ fun CompactTrackRow(
 private fun HomeTitle(
     title: String,
     replayYear: ReplayYearBadge? = null,
+    brandAlpha: Float = 1f,
     modifier: Modifier = Modifier,
 ) {
     val style = MaterialTheme.typography.displayLarge
     val logoHeight = with(LocalDensity.current) { (style.fontSize * LOGO_TO_FONT).toDp() }
     Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp)) {
-        // The wordmark, and the year story's button right after it when there
-        // is a year to tell. Sized off the wordmark so the two keep their
-        // proportion under the system font scale.
         Row(
             modifier = Modifier.padding(bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                painter = painterResource(Res.drawable.ic_logo),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier
-                    .height(logoHeight)
-                    .aspectRatio(LOGO_ASPECT),
+            CasCadeHomeBrandMark(
+                fontSize = (style.fontSize.value * 0.92f).coerceIn(28f, 38f).sp,
+                modifier = Modifier.graphicsLayer { alpha = brandAlpha },
             )
             if (replayYear != null) {
                 Spacer(Modifier.width(14.dp))
                 ReplayYearButton(replayYear, height = logoHeight * 0.68f)
             }
         }
-        // "Listen now" is hidden for now; the wordmark above stays.
-        // Text(
-        //     text = title,
-        //     style = style,
-        //     color = MaterialTheme.colorScheme.onBackground,
-        // )
+    }
+}
+
+@Composable
+private fun CasCadeHomeBrandMark(
+    fontSize: TextUnit,
+    modifier: Modifier = Modifier,
+    waveAmplitudeScale: () -> Float = { 1f },
+    widthFraction: Float = 1f,
+    horizontalPaddingDp: Dp = 0.dp,
+) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val wordColor = MaterialTheme.colorScheme.onBackground
+    val waveColor = if (isDark) Color(0xFFD6726A) else Color(0xFFC56760)
+    val barHeights = remember {
+        listOf(
+            0.18f, 0.24f, 0.32f, 0.22f, 0.44f, 0.76f, 0.50f, 0.30f, 0.66f, 0.38f,
+            0.22f, 0.16f, 0.26f, 0.92f, 0.42f, 0.68f, 0.58f, 0.34f, 0.20f, 0.82f,
+            0.54f, 0.24f, 0.18f, 0.28f, 0.64f, 0.76f, 0.42f, 0.30f, 0.52f, 0.36f,
+            0.26f, 0.18f,
+        )
+    }
+    val boxHeight = (fontSize.value * 1.72f).dp
+    val approxWidth = (fontSize.value * 4.55f).dp
+
+    Box(
+        modifier = modifier
+            .padding(horizontal = horizontalPaddingDp)
+            .width(approxWidth * widthFraction)
+            .height(boxHeight),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            if (size.height < 2.dp.toPx() || size.width < 2.dp.toPx()) return@Canvas
+            val count = barHeights.size
+            val slotW = size.width / count
+            val minBarW = 1.dp.toPx()
+            val maxBarW = (slotW * 0.8f).coerceAtLeast(minBarW)
+            val barW = (slotW * 0.40f).coerceIn(minBarW, minOf(3.6.dp.toPx(), maxBarW))
+            val amp = waveAmplitudeScale().coerceIn(0.6f, 1.55f)
+            val centerY = size.height / 2f
+            val maxBarH = (size.height * 0.96f).coerceAtLeast(1f)
+            val minBarH = minOf(3.dp.toPx(), maxBarH)
+            barHeights.forEachIndexed { idx, ratio ->
+                val h = (size.height * ratio * amp).coerceIn(minBarH, maxBarH)
+                val x = idx * slotW + (slotW - barW) / 2f
+                drawRoundRect(
+                    color = waveColor,
+                    topLeft = Offset(x, centerY - h / 2f),
+                    size = Size(barW, h),
+                    cornerRadius = CornerRadius(barW / 2f, barW / 2f),
+                )
+            }
+        }
+        Text(
+            text = "CasCade",
+            style = TextStyle(
+                color = wordColor,
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Black,
+                fontSize = fontSize,
+                letterSpacing = (-1.1).sp,
+            ),
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+private val PULL_REFRESH_SLOT_HEIGHT = 76.dp
+
+/**
+ * Snapchat-inspired elastic pull-to-refresh header nestled cleanly in the
+ * revealed top slot above Home's scrolled feed — never floating over cards.
+ */
+@Composable
+private fun CasCadePullRefreshHeader(
+    pullFraction: Float,
+    revealHeightDp: Dp,
+    topInset: Dp,
+    refreshing: Boolean,
+    settling: Boolean,
+    motionEnabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    if (revealHeightDp <= 1.dp && !refreshing && !settling) return
+
+    val bounceScaleX = remember { Animatable(1f) }
+    val bounceScaleY = remember { Animatable(1f) }
+    val bounceRotation = remember { Animatable(0f) }
+    val wavePulse = remember { Animatable(1f) }
+    val settleAlpha = remember { Animatable(1f) }
+
+    LaunchedEffect(refreshing, settling, motionEnabled) {
+        when {
+            refreshing -> {
+                settleAlpha.snapTo(1f)
+                if (!motionEnabled) {
+                    bounceScaleX.snapTo(1f)
+                    bounceScaleY.snapTo(1f)
+                    bounceRotation.snapTo(0f)
+                    wavePulse.snapTo(1f)
+                    return@LaunchedEffect
+                }
+                // Release squash -> elastic spring rebound
+                coroutineScope {
+                    launch { bounceScaleX.animateTo(1.22f, spring(dampingRatio = 0.48f, stiffness = 360f)) }
+                    launch { bounceScaleY.animateTo(0.80f, spring(dampingRatio = 0.48f, stiffness = 360f)) }
+                    launch { bounceRotation.animateTo(-4.5f, spring(dampingRatio = 0.55f, stiffness = 320f)) }
+                    launch { wavePulse.animateTo(1.28f, tween(180)) }
+                }
+                coroutineScope {
+                    launch { bounceScaleX.animateTo(0.92f, spring(dampingRatio = 0.54f, stiffness = 280f)) }
+                    launch { bounceScaleY.animateTo(1.13f, spring(dampingRatio = 0.54f, stiffness = 280f)) }
+                    launch { bounceRotation.animateTo(3.2f, spring(dampingRatio = 0.6f, stiffness = 260f)) }
+                    launch { wavePulse.animateTo(0.92f, tween(200)) }
+                }
+                // Playful rhythmic bounce while loading
+                while (true) {
+                    coroutineScope {
+                        launch { bounceScaleX.animateTo(1.07f, spring(dampingRatio = 0.58f, stiffness = 220f)) }
+                        launch { bounceScaleY.animateTo(0.94f, spring(dampingRatio = 0.58f, stiffness = 220f)) }
+                        launch { bounceRotation.animateTo(-2.2f, tween(260, easing = FastOutSlowInEasing)) }
+                        launch { wavePulse.animateTo(1.20f, tween(260, easing = FastOutSlowInEasing)) }
+                    }
+                    coroutineScope {
+                        launch { bounceScaleX.animateTo(0.95f, spring(dampingRatio = 0.58f, stiffness = 220f)) }
+                        launch { bounceScaleY.animateTo(1.07f, spring(dampingRatio = 0.58f, stiffness = 220f)) }
+                        launch { bounceRotation.animateTo(2.2f, tween(260, easing = FastOutSlowInEasing)) }
+                        launch { wavePulse.animateTo(0.90f, tween(260, easing = FastOutSlowInEasing)) }
+                    }
+                }
+            }
+            settling -> {
+                coroutineScope {
+                    launch { bounceScaleX.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 340f)) }
+                    launch { bounceScaleY.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 340f)) }
+                    launch { bounceRotation.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 340f)) }
+                    launch { wavePulse.animateTo(1f, tween(160)) }
+                    launch { settleAlpha.animateTo(0f, tween(240, easing = FastOutSlowInEasing)) }
+                }
+            }
+            else -> {
+                bounceScaleX.snapTo(1f)
+                bounceScaleY.snapTo(1f)
+                bounceRotation.snapTo(0f)
+                wavePulse.snapTo(1f)
+                settleAlpha.snapTo(1f)
+            }
+        }
+    }
+
+    val p = pullFraction.coerceIn(0f, 1.5f)
+    val active = refreshing || settling
+    val slotProgress = (revealHeightDp / PULL_REFRESH_SLOT_HEIGHT).coerceIn(0f, 1.4f)
+    val alphaValue = when {
+        settling -> settleAlpha.value
+        refreshing -> 1f
+        else -> ((p - 0.04f) / 0.28f).coerceIn(0f, 1f) * slotProgress.coerceAtMost(1f)
+    }
+
+    val sx: Float
+    val sy: Float
+    val rot: Float
+    if (active) {
+        sx = bounceScaleX.value
+        sy = bounceScaleY.value
+        rot = bounceRotation.value
+    } else if (motionEnabled) {
+        val pop = 0.58f + 0.42f * p.coerceAtMost(1f)
+        sx = pop * (1f - 0.08f * p)
+        sy = pop * (1f + 0.24f * p)
+        rot = (sin(p.toDouble() * PI) * 5.0).toFloat()
+    } else {
+        sx = 1f
+        sy = 1f
+        rot = 0f
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = topInset)
+            .height(revealHeightDp.coerceAtLeast(0.dp))
+            .clipToBounds(),
+        contentAlignment = Alignment.Center,
+    ) {
+        CasCadeHomeBrandMark(
+            fontSize = 33.sp,
+            waveAmplitudeScale = { if (active) wavePulse.value else 0.72f + 0.42f * p },
+            modifier = Modifier
+                .wrapContentHeight(unbounded = true)
+                .graphicsLayer {
+                    alpha = alphaValue
+                    scaleX = sx
+                    scaleY = sy
+                    rotationZ = rot
+                },
+        )
     }
 }
 
 /** The wordmark's height against the heading's font size. */
 private const val LOGO_TO_FONT = 0.9f
-
-/** ic_logo's viewport, 730 x 484. */
-private const val LOGO_ASPECT = 730f / 484f
 
 /**
  * Shared by the home feed, Explore and Library so headings line up across tabs.
@@ -1189,7 +1459,7 @@ private fun IsaiWrappedHomePromoCard(onClick: () -> Unit) {
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "ISAI WRAPPED",
+                    text = "CasCade WRAPPED",
                     color = Color(0xFFFFAD68),
                     fontSize = 11.sp,
                     letterSpacing = 1.4.sp,

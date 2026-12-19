@@ -80,6 +80,7 @@ import com.isaisambavam.app.R
 import com.isaisambavam.app.data.model.artworkAt
 import com.isaisambavam.app.data.personal.MusicAgeResult
 import com.isaisambavam.app.data.personal.PersonalProfileState
+import com.isaisambavam.app.data.personal.WrappedAnalytics
 import com.isaisambavam.app.data.personal.WrappedReport
 import com.isaisambavam.app.ui.icons.SfIcons
 import kotlinx.coroutines.delay
@@ -280,7 +281,7 @@ fun IsaiWrappedStoryScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = "ISAI WRAPPED · ${report.periodTitle.uppercase()}",
+                    text = "CasCade WRAPPED · ${report.periodTitle.uppercase()}",
                     fontFamily = StoryDisplayFont,
                     fontWeight = FontWeight.W800,
                     fontSize = 12.sp,
@@ -442,9 +443,9 @@ private fun SlideIntro(
         Spacer(Modifier.height(26.dp))
         Text(
             text = if (profile.displayName.isNotBlank()) {
-                "${profile.displayName.uppercase()}'S\nISAI WRAPPED"
+                "${profile.displayName.uppercase()}'S\nCasCade WRAPPED"
             } else {
-                "YOUR\nISAI WRAPPED"
+                "YOUR\nCasCade WRAPPED"
             },
             fontFamily = StoryDisplayFont,
             fontWeight = FontWeight.W900,
@@ -488,7 +489,7 @@ private fun SlideListeningTime(report: WrappedReport) {
             style = TextStyle(brush = Brush.linearGradient(listOf(StoryOrange, StoryRed))),
         )
         Text(
-            text = "minutes of pure music",
+            text = if (report.totalMinutes == 1L) "minute of pure music" else "minutes of pure music",
             fontFamily = StoryDisplayFont,
             fontWeight = FontWeight.W700,
             fontSize = 22.sp,
@@ -496,7 +497,7 @@ private fun SlideListeningTime(report: WrappedReport) {
         )
         Spacer(Modifier.height(22.dp))
         Text(
-            text = "${report.totalHours} hours · ${report.totalPlays} plays · ${report.uniqueSongs} unique songs",
+            text = "${WrappedAnalytics.formatDurationReadable(report.totalMinutes)} · ${WrappedAnalytics.formatPlayCount(report.totalPlays)} · ${report.uniqueSongs} songs",
             fontFamily = StoryDisplayFont,
             fontWeight = FontWeight.W500,
             fontSize = 15.sp,
@@ -558,7 +559,7 @@ private fun SlideMostPlayedSong(report: WrappedReport) {
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            text = "${topSong.plays} plays · ${(topSong.ms / 60_000L).coerceAtLeast(1)} min",
+            text = "${WrappedAnalytics.formatPlayCount(topSong.plays)} · ${WrappedAnalytics.formatTrackDurationShort(topSong.ms)}",
             fontFamily = StoryDisplayFont,
             fontWeight = FontWeight.W500,
             fontSize = 14.sp,
@@ -613,7 +614,7 @@ private fun SlideTopArtists(report: WrappedReport) {
                             modifier = Modifier.weight(1f),
                         )
                         Text(
-                            text = "${(artist.ms / 60_000L).coerceAtLeast(1)}m",
+                            text = WrappedAnalytics.formatTrackDurationShort(artist.ms),
                             fontFamily = StoryDisplayFont,
                             fontWeight = FontWeight.W600,
                             fontSize = 14.sp,
@@ -662,7 +663,7 @@ private fun SlideFavouriteLanguage(report: WrappedReport) {
         }
         Spacer(Modifier.height(14.dp))
         Text(
-            text = "${(top.ms / 60_000L).coerceAtLeast(1)} minutes across ${top.plays} plays",
+            text = "${WrappedAnalytics.formatDurationReadable(top.ms / 60_000L)} across ${WrappedAnalytics.formatPlayCount(top.plays)}",
             fontFamily = StoryDisplayFont,
             fontWeight = FontWeight.W500,
             fontSize = 15.sp,
@@ -880,10 +881,11 @@ private fun SlideAgeComparison(
     reducedMotion: Boolean,
 ) {
     val cmp = report.ageComparison ?: return
-    val diffAnim = remember { Animatable(if (reducedMotion) cmp.differenceYears.toFloat() else 0f) }
-    LaunchedEffect(cmp.differenceYears, reducedMotion) {
+    val absDiff = abs(cmp.differenceYears)
+    val diffAnim = remember { Animatable(if (reducedMotion) absDiff.toFloat() else 0f) }
+    LaunchedEffect(absDiff, reducedMotion) {
         if (!reducedMotion) {
-            diffAnim.animateTo(cmp.differenceYears.toFloat(), tween(900, easing = FastOutSlowInEasing))
+            diffAnim.animateTo(absDiff.toFloat(), tween(900, easing = FastOutSlowInEasing))
         }
     }
 

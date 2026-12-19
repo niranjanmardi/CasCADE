@@ -100,5 +100,25 @@ class MusicLanguageClassifierTest {
 
         assertNotEquals(tamilPrefs.cacheSignature(), strictPrefs.cacheSignature())
         assertNotEquals(tamilPrefs.cacheSignature(), hindiPrefs.cacheSignature())
+        assertTrue(tamilPrefs.cacheSignature().contains("v=${MusicLanguageClassifier.CLASSIFIER_VERSION}"))
+    }
+
+    @Test
+    fun bhojpuriBollywoodAndOtherChartsAreExcludedInTamilOnlyStrictMode() {
+        val prefs = MusicLanguageFilterPreferences(
+            selectedLanguages = setOf(MusicLanguage.TAMIL),
+            mode = RecommendationLanguageMode.SELECTED_ONLY,
+            includeUnknownInStrictMode = false,
+        )
+        val candidates = listOf(
+            "Bollywood Hitlist" to "Hindi Hits",
+            "Bhojpuri Top 50" to "Bhojpuri",
+            "Trending K-Pop" to "Seoul",
+            "Tamil Melodies" to "Kollywood",
+        )
+        val kept = LanguageRecommendationFilter.filterAndRank(candidates, prefs) { (title, sub) ->
+            LanguageRecommendationFilter.classifyTitleAndSubtitle(title, sub, null, prefs)
+        }
+        assertEquals(listOf("Tamil Melodies" to "Kollywood"), kept)
     }
 }

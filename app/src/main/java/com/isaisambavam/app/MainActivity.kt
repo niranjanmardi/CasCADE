@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -76,6 +77,8 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Upgrade
@@ -100,6 +103,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -143,6 +147,7 @@ import com.isaisambavam.app.data.listentogether.partyQueueIndexOf
 import com.isaisambavam.app.data.NerdStats
 import com.isaisambavam.app.data.TrackLog
 import com.isaisambavam.app.data.innertube.InnertubeParser
+import com.isaisambavam.app.data.innertube.PlaybackTracker
 import com.isaisambavam.app.data.model.BrowseType
 import com.isaisambavam.app.data.model.HomeShelf
 import com.isaisambavam.app.data.model.LikeStatus
@@ -157,13 +162,21 @@ import com.isaisambavam.app.data.model.withoutVideos
 import com.isaisambavam.app.data.model.UserPlaylist
 import com.isaisambavam.app.data.model.EntityType
 import com.isaisambavam.app.data.model.SearchHistoryEntity
+import com.isaisambavam.app.data.personal.PersonalProfileState
 import com.isaisambavam.app.data.personal.PersonalProfileStore
 import com.isaisambavam.app.data.personal.RecommendationLanguageMode
+import com.isaisambavam.app.data.personal.SelectedArtist
+import com.isaisambavam.app.data.personal.WrappedAnalytics
+import com.isaisambavam.app.data.personal.WrappedPeriod
+import com.isaisambavam.app.data.personal.WrappedReport
 import com.isaisambavam.app.data.stats.ListeningStats
 import com.isaisambavam.app.data.stats.ReplayPeriod
 import com.isaisambavam.app.ui.screens.MusicLanguagesScreen
 import com.isaisambavam.app.ui.screens.PersonalProfileScreen
 import com.isaisambavam.app.ui.wrapped.IsaiWrappedScreen
+import com.isaisambavam.app.ui.wrapped.WrappedShareDialog
+import com.isaisambavam.app.ui.wrapped.homeWrappedChapters
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
@@ -373,14 +386,16 @@ import com.isaisambavam.app.data.OfflinePlaylists
 import com.isaisambavam.app.data.toGroup
 import com.isaisambavam.app.data.settings.LibraryViewType
 import com.isaisambavam.app.data.settings.LocalMusicSort
+import com.isaisambavam.app.ui.screens.ArtistsScreen
 import com.isaisambavam.app.ui.screens.HomeScreen
-import com.isaisambavam.app.ui.screens.MixesScreen
 import com.isaisambavam.app.ui.screens.LibraryGridPage
 import com.isaisambavam.app.ui.screens.LibraryScreen
 import com.isaisambavam.app.ui.screens.MoodGenrePlaylistsScreen
 import com.isaisambavam.app.ui.screens.SearchScreen
+import com.isaisambavam.app.ui.screens.VideosScreen
 import com.isaisambavam.app.data.settings.SongSort
 import com.isaisambavam.app.ui.onboarding.OnboardingScreen
+import com.isaisambavam.app.ui.onboarding.StageThreeArtistSelection
 import com.isaisambavam.app.ui.replay.ReplayScreen
 import com.isaisambavam.app.ui.replay.cards
 import com.isaisambavam.app.ui.replay.ReplayShareSheet
@@ -653,9 +668,13 @@ private fun ISAISambavamApp(
     // and the page is a sibling of the bar rather than a child.
     val navBarScroll = rememberFloatingTabBarScrollConnection()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    // Explore loads the first time it's shown, not at launch beside Home.
+    // Secondary tabs load when first shown rather than competing with Home at launch.
     LaunchedEffect(selectedTab) {
-        if (selectedTab == TAB_EXPLORE) viewModel.onExploreShown()
+        when (selectedTab) {
+            TAB_EXPLORE -> viewModel.onExploreShown()
+            TAB_ARTISTS -> viewModel.onArtistsShown()
+            TAB_VIDEOS -> viewModel.onVideosShown()
+        }
     }
     /**
      * Whether the player's sheet is up. The player is always a full-screen
@@ -910,15 +929,10 @@ private fun ISAISambavamApp(
     // dark artwork either way. So is the welcome, drawn over all of it.
     val personalProfile by PersonalProfileStore.state.collectAsStateWithLifecycle()
     val homeStrictFilterEmpty by viewModel.homeStrictFilterEmpty.collectAsStateWithLifecycle()
-    val showWrappedHomePromo by produceState(initialValue = false, personalProfile.analyticsEnabled) {
-        value = kotlinx.coroutines.withContext(Dispatchers.IO) {
-            runCatching {
-                val stats = ListeningStats.summary(ReplayPeriod.ALL_TIME)
-                stats.songs.isNotEmpty()
-            }.getOrDefault(false)
-        }
-    }
+    var homeWrappedReport by remember { mutableStateOf<WrappedReport?>(null) }
+    var shareWrappedTarget by remember { mutableStateOf<WrappedReport?>(null) }
     var showCinematicIntroFromSettings by rememberSaveable { mutableStateOf(false) }
+    var editingFavouriteArtists by rememberSaveable { mutableStateOf(false) }
     val showOnboardingOverlay = !personalProfile.onboardingCompleted || showCinematicIntroFromSettings
     // Held through the slide away as well, so the glyphs don't turn dark over
     // the mesh while it is still on its way off the screen.
@@ -994,7 +1008,31 @@ private fun ISAISambavamApp(
     val query by viewModel.query.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
     val exploreState by viewModel.explore.collectAsStateWithLifecycle()
-    val mixesState by viewModel.mixes.collectAsStateWithLifecycle()
+    val artistsState by viewModel.artists.collectAsStateWithLifecycle()
+    val videosState by viewModel.videos.collectAsStateWithLifecycle()
+    val videoCategory by viewModel.videoCategory.collectAsStateWithLifecycle()
+    val videosLoadingMore by viewModel.videosLoadingMore.collectAsStateWithLifecycle()
+    val homeFeaturedArtists = remember(personalProfile.selectedArtists, artistsState) {
+        val selected = personalProfile.selectedArtists.map { artist ->
+            ShelfItem(
+                title = artist.name,
+                subtitle = "Selected artist",
+                thumbnailUrl = artist.thumbnailUrl,
+                videoId = null,
+                browseId = artist.browseId ?: artist.id.takeIf { it.startsWith("UC") },
+            )
+        }
+        val recommended = (artistsState as? UiState.Success)?.data?.recommendedArtists.orEmpty().map { rec ->
+            ShelfItem(
+                title = rec.title,
+                subtitle = rec.subtitle.ifBlank { "Recommended artist" },
+                thumbnailUrl = rec.thumbnailUrl,
+                videoId = null,
+                browseId = rec.browseId,
+            )
+        }
+        (selected + recommended).distinctBy { it.title.lowercase() }
+    }
     val selectedMoodGenre by viewModel.selectedMoodGenre.collectAsStateWithLifecycle()
     val moodGenreShelves by viewModel.moodGenreShelves.collectAsStateWithLifecycle()
     val libraryState by viewModel.library.collectAsStateWithLifecycle()
@@ -1355,17 +1393,46 @@ private fun ISAISambavamApp(
     val exploreListState = rememberLazyListState()
     val moodGenreListState = rememberLazyListState()
     val libraryListState = rememberLazyListState()
+    val homePlayCount by PlaybackTracker.registeredPlays.collectAsStateWithLifecycle()
+    val nearHomeWrappedBottom by remember {
+        derivedStateOf {
+            val info = homeListState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+            info.totalItemsCount > 0 && lastVisible >= (info.totalItemsCount - 6).coerceAtLeast(0)
+        }
+    }
+    LaunchedEffect(
+        selectedTab == TAB_HOME,
+        appForeground,
+        homePlayCount,
+        personalProfile.age,
+        personalProfile.analyticsEnabled,
+        personalProfile.trackLanguageOverrides,
+    ) {
+        if (selectedTab == TAB_HOME || homeWrappedReport != null) {
+            homeWrappedReport = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                runCatching {
+                    WrappedAnalytics.buildReport(
+                        period = WrappedPeriod.YEARLY,
+                        profile = personalProfile,
+                        enrichMissingMetadata = homeWrappedReport == null,
+                    )
+                }.getOrNull()
+            }
+        }
+    }
     val historyListState = rememberLazyListState()
     val libraryShowAllGridState = rememberLazyGridState()
     val moodsGridState = rememberLazyGridState()
     val searchListState = rememberLazyListState()
-    val mixesListState = rememberLazyListState()
+    val artistsListState = rememberLazyListState()
+    val videosListState = rememberLazyListState()
     val currentListState = when (selectedTab) {
         TAB_HOME -> homeListState
         TAB_EXPLORE -> if (selectedMoodGenre == null) exploreListState else moodGenreListState
-        TAB_RADIO -> mixesListState
-        TAB_LIBRARY -> libraryListState
-        else -> searchListState
+        TAB_ARTISTS -> artistsListState
+        TAB_VIDEOS -> videosListState
+        else -> libraryListState
     }
 
     // Pull-to-refresh: the drag lives with the feed, but the indicator is the
@@ -1373,36 +1440,37 @@ private fun ISAISambavamApp(
     val homePull = rememberPullToRefreshState()
     val explorePull = rememberPullToRefreshState()
     val libraryPull = rememberPullToRefreshState()
-    val mixesPull = rememberPullToRefreshState()
+    val artistsPull = rememberPullToRefreshState()
+    val videosPull = rememberPullToRefreshState()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val currentFeed = when {
         route != null || detail != null -> null
         selectedTab == TAB_HOME -> MainViewModel.Feed.HOME
         selectedTab == TAB_EXPLORE -> MainViewModel.Feed.EXPLORE
+        selectedTab == TAB_ARTISTS -> MainViewModel.Feed.ARTISTS
+        selectedTab == TAB_VIDEOS -> MainViewModel.Feed.VIDEOS
         selectedTab == TAB_LIBRARY -> MainViewModel.Feed.LIBRARY
-        selectedTab == TAB_RADIO -> MainViewModel.Feed.MIXES
         else -> null
     }
     // The lead shelf is listening history, so opening Home after playing
     // something is exactly when it needs re-fetching.
     LaunchedEffect(currentFeed) {
-        if (currentFeed == MainViewModel.Feed.HOME) viewModel.onHomeShown()
-        // Likewise for Library: a playlist created or a song liked since it
-        // was last fetched is a change to exactly this page.
-        if (currentFeed == MainViewModel.Feed.LIBRARY) viewModel.onLibraryShown()
-    }
-    // Keyed on the account too: the mixes are one listener's, and a sign-in
-    // or switch while the page is open is a different set of them.
-    LaunchedEffect(currentFeed, signedIn, account) {
-        if (currentFeed == MainViewModel.Feed.MIXES) viewModel.onMixesShown()
+        when (currentFeed) {
+            MainViewModel.Feed.HOME -> viewModel.onHomeShown()
+            MainViewModel.Feed.ARTISTS -> viewModel.onArtistsShown()
+            MainViewModel.Feed.VIDEOS -> viewModel.onVideosShown()
+            MainViewModel.Feed.LIBRARY -> viewModel.onLibraryShown()
+            else -> Unit
+        }
     }
 
     val currentPull = when (currentFeed) {
         MainViewModel.Feed.HOME -> homePull
         MainViewModel.Feed.EXPLORE -> explorePull
+        MainViewModel.Feed.ARTISTS -> artistsPull
+        MainViewModel.Feed.VIDEOS -> videosPull
         MainViewModel.Feed.LIBRARY -> libraryPull
-        MainViewModel.Feed.MIXES -> mixesPull
-        null -> null
+        else -> null
     }
     val scrolled by remember(currentListState) {
         derivedStateOf {
@@ -1480,21 +1548,22 @@ private fun ISAISambavamApp(
     val homeLabel = stringResource(R.string.home)
     val playLabel = stringResource(R.string.play)
     val exploreLabel = stringResource(R.string.explore)
+    val artistsLabel = stringResource(R.string.artists)
+    val videosLabel = stringResource(R.string.videos)
     val libraryLabel = stringResource(R.string.library)
-    val radioLabel = stringResource(R.string.radio)
     val searchLabel = stringResource(R.string.search)
     val historyLabel = stringResource(R.string.history)
     val replayLabel = stringResource(R.string.replay)
     val queueLabel = stringResource(R.string.queue)
     val sharedLinkLabel = stringResource(R.string.shared_link)
     val openedFileLabel = stringResource(R.string.opened_file)
-    val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel, searchLabel) {
+    val tabs = remember(homeLabel, exploreLabel, artistsLabel, videosLabel, libraryLabel) {
         listOf(
             BottomTab(homeLabel, ISAISambavamIcons.Home),
             BottomTab(exploreLabel, ISAISambavamIcons.TabExplore),
-            BottomTab(radioLabel, ISAISambavamIcons.TabRadio),
+            BottomTab(artistsLabel, Icons.Rounded.Person),
+            BottomTab(videosLabel, Icons.Rounded.PlayCircle),
             BottomTab(libraryLabel, ISAISambavamIcons.TabLibrary),
-            BottomTab(searchLabel, ISAISambavamIcons.TabSearch),
         )
     }
 
@@ -2185,7 +2254,7 @@ private fun ISAISambavamApp(
                     // answer to a spoken request than silence is.
                     dismissPlayer()
                     navigator.clear()
-                    selectedTab = TAB_SEARCH
+                    navigator.push(AppRoute.Search)
                     viewModel.searchFor(request.query)
                 }
             }
@@ -2987,7 +3056,7 @@ private fun ISAISambavamApp(
                     }
                     PlaybackSourceType.SEARCH -> {
                         viewModel.closeMoodGenre()
-                        selectedTab = TAB_SEARCH
+                        navigator.push(AppRoute.Search)
                     }
                     PlaybackSourceType.HISTORY -> {
                         navigator.push(AppRoute.History)
@@ -3043,6 +3112,16 @@ private fun ISAISambavamApp(
     val goBack: () -> Unit = {
         if (!navigator.pop() && !viewModel.closeMoodGenre()) selectedTab = TAB_HOME
     }
+    val homeScrolledDown by remember {
+        derivedStateOf {
+            navigator.entries.isEmpty() &&
+                detailStack.isEmpty() &&
+                selectedMoodGenre == null &&
+                selectedTab == TAB_HOME &&
+                (homeListState.firstVisibleItemIndex > 0 || homeListState.firstVisibleItemScrollOffset > 24)
+        }
+    }
+    var homeBackScrollJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
     Box(
         Modifier
@@ -3069,6 +3148,12 @@ private fun ISAISambavamApp(
         // and dialog further down registers its own handler as it opens, and
         // so outranks all of these while it is up.
         BackHandler(enabled = canGoBack, onBack = goBack)
+        BackHandler(enabled = homeScrolledDown) {
+            if (homeBackScrollJob?.isActive == true) return@BackHandler
+            homeBackScrollJob = scope.launch {
+                homeListState.scrollToTopEased()
+            }
+        }
         // Replay's stories and its share sheet are drawn over everything, and
         // unwind in the order they were opened. Only while there is a summary
         // to draw them from — otherwise back would spend a step closing
@@ -3325,6 +3410,172 @@ private fun ISAISambavamApp(
                                 onEditSmb = { showSmbEditor = true },
                                 onConfirmJioSaavn = { confirmJioSaavn = true },
                             )
+                        } else if (pageRoute == AppRoute.Search) {
+                            SearchScreen(
+                                query = query,
+                                onQueryChange = viewModel::onQueryChange,
+                                filter = filter,
+                                currentSong = player.song,
+                                isPlaying = player.isPlaying,
+                                onFilterChange = viewModel::onFilterChange,
+                                results = results,
+                                loadingMore = searchLoadingMore,
+                                onLoadMore = viewModel::loadMoreSearchResults,
+                                listState = searchListState,
+                                scrollResetTrigger = searchScrollReset,
+                                focusRequested = searchFocusRequested,
+                                onFocusHandled = { searchFocusRequested = false },
+                                onSongClick = { songs, index ->
+                                    songs.getOrNull(index)?.let { song ->
+                                        viewModel.recordEntity(SearchHistoryEntity(
+                                            id = song.videoId,
+                                            title = song.title,
+                                            subtitle = song.artist.ifEmpty { "" },
+                                            artworkUrl = song.thumbnailUrl,
+                                            entityType = EntityType.TRACK,
+                                        ))
+                                        playRadio(song, QueueSource(searchLabel, PlaybackSourceType.SEARCH))
+                                    }
+                                },
+                                onSongLongPress = openSongMenu,
+                                onSongSwipe = onSongSwipe,
+                                onTopResultPlay = { song ->
+                                    viewModel.recordEntity(SearchHistoryEntity(
+                                        id = song.videoId,
+                                        title = song.title,
+                                        subtitle = song.artist.ifEmpty { "" },
+                                        artworkUrl = song.thumbnailUrl,
+                                        entityType = EntityType.TRACK,
+                                    ))
+                                    playRadio(song, QueueSource(searchLabel, PlaybackSourceType.SEARCH))
+                                },
+                                onTopResultPlaylist = { song ->
+                                    viewModel.recordEntity(SearchHistoryEntity(
+                                        id = song.videoId,
+                                        title = song.title,
+                                        subtitle = song.artist.ifEmpty { "" },
+                                        artworkUrl = song.thumbnailUrl,
+                                        entityType = EntityType.TRACK,
+                                    ))
+                                    viewModel.loadPlaylists()
+                                    playlistTarget = song
+                                },
+                                onBrowseClick = { item ->
+                                    viewModel.recordEntity(SearchHistoryEntity(
+                                        id = item.browseId ?: "",
+                                        title = item.title,
+                                        subtitle = item.subtitle.ifBlank { "" },
+                                        artworkUrl = item.thumbnailUrl,
+                                        entityType = when (item.type) {
+                                            BrowseType.ALBUM -> EntityType.ALBUM
+                                            BrowseType.ARTIST -> EntityType.ARTIST
+                                            BrowseType.PLAYLIST -> EntityType.PLAYLIST
+                                            BrowseType.OTHER -> EntityType.OTHER
+                                        },
+                                    ))
+                                    viewModel.openDetail(
+                                        browseId = item.browseId,
+                                        title = item.title,
+                                        subtitle = item.subtitle,
+                                        thumbnailUrl = item.thumbnailUrl,
+                                        type = item.type,
+                                    )
+                                },
+                                onBrowseLongPress = { item ->
+                                    if (item.type != BrowseType.ARTIST) {
+                                        openBrowseMenu(
+                                            BrowseTarget(
+                                                browseId = item.browseId,
+                                                title = item.title,
+                                                subtitle = item.subtitle,
+                                                thumbnailUrl = item.thumbnailUrl,
+                                                type = item.type,
+                                                downloadId = downloadIdFor(item.browseId),
+                                            ),
+                                        )
+                                    }
+                                },
+                                history = searchHistory,
+                                suggestions = searchSuggestions,
+                                typeaheadResults = viewModel.typeaheadResults.collectAsStateWithLifecycle().value,
+                                onSubmit = viewModel::submitSearch,
+                                onSuggestionClick = viewModel::searchFor,
+                                onHistoryClick = { entity ->
+                                    when (entity.entityType) {
+                                        EntityType.TRACK -> {
+                                            playRadio(
+                                                com.isaisambavam.app.data.model.Song(
+                                                    videoId = entity.id,
+                                                    title = entity.title,
+                                                    artist = entity.subtitle,
+                                                    thumbnailUrl = entity.artworkUrl,
+                                                ),
+                                                QueueSource(entity.title, PlaybackSourceType.SEARCH),
+                                            )
+                                        }
+                                        EntityType.ALBUM, EntityType.ARTIST, EntityType.PLAYLIST, EntityType.OTHER -> {
+                                            viewModel.openDetail(
+                                                browseId = entity.id,
+                                                title = entity.title,
+                                                subtitle = entity.subtitle,
+                                                thumbnailUrl = entity.artworkUrl,
+                                            )
+                                        }
+                                    }
+                                },
+                                onHistoryRemove = viewModel::removeSearch,
+                                onHistoryClear = viewModel::clearSearchHistory,
+                                onTypeaheadLongPress = openSongMenu,
+                                contentPadding = listPadding,
+                                topPadding = topBarHeight() + 4.dp,
+                                showField = false,
+                                sourceSwitcher = {
+                                    SegmentedControl(
+                                        options = listOf(
+                                            stringResource(R.string.search_source_youtube),
+                                            stringResource(R.string.library),
+                                            stringResource(R.string.search_source_addons),
+                                        ),
+                                        selectedIndex = searchSource.ordinal,
+                                        onSelect = { index -> onSearchSourceChange(SearchSource.entries[index]) },
+                                    )
+                                },
+                                searchingLibrary = searchSource == SearchSource.LIBRARY,
+                                libraryResults = libraryResults,
+                                searchingAddons = searchSource == SearchSource.ADDONS,
+                                addonResults = addonResults,
+                                isBlocked = { song ->
+                                    val configId = SourceRegistry.parseTrackKey(song.videoId)?.first
+                                    !SourceRegistry.permitsForPlayback(configId, addonCeiling)
+                                },
+                                onBlockedSongClick = { song -> blockedAddonSong = song },
+                                addonHistory = viewModel.addonSearchHistory.collectAsStateWithLifecycle().value,
+                                onAddonHistoryClick = { term ->
+                                    viewModel.onQueryChange(term)
+                                    viewModel.submitSearch()
+                                },
+                                onAddonHistoryRemove = viewModel::removeAddonSearch,
+                                onAddonHistoryClear = viewModel::clearAddonSearchHistory,
+                                onLibrarySongClick = { songs, index ->
+                                    playFrom(
+                                        songs,
+                                        index,
+                                        if (searchSource == SearchSource.ADDONS) {
+                                            QueueSource(
+                                                context.getString(R.string.search_source_addons),
+                                                PlaybackSourceType.BROWSE,
+                                                "addons:search",
+                                            )
+                                        } else {
+                                            QueueSource(
+                                                context.getString(R.string.local_music),
+                                                PlaybackSourceType.BROWSE,
+                                                "local:all",
+                                            )
+                                        },
+                                    )
+                                },
+                            )
                         } else if (pageRoute == AppRoute.Downloads) {
                             DownloadManagerPage(
                                 onCleared = { navigator.pop() },
@@ -3335,9 +3586,7 @@ private fun ISAISambavamApp(
                                 contentPadding = listPadding,
                                 onOpenLanguages = { navigator.push(AppRoute.MusicLanguages) },
                                 onOpenWrapped = { navigator.push(AppRoute.IsaiWrapped) },
-                                onLaunchCinematicIntro = {
-                                    showCinematicIntroFromSettings = true
-                                },
+                                onEditArtists = { editingFavouriteArtists = true },
                             )
                         } else if (pageRoute == AppRoute.MusicLanguages) {
                             MusicLanguagesScreen(contentPadding = listPadding)
@@ -3430,6 +3679,7 @@ private fun ISAISambavamApp(
                                 contentPadding = listPadding,
                                 onOpenPersonalProfile = { navigator.push(AppRoute.PersonalProfile) },
                                 onOpenMusicLanguages = { navigator.push(AppRoute.MusicLanguages) },
+                                onOpenArtists = { editingFavouriteArtists = true },
                                 onOpenIsaiWrapped = { navigator.push(AppRoute.IsaiWrapped) },
                             )
                         } else if (page != null) {
@@ -3703,6 +3953,13 @@ private fun ISAISambavamApp(
                                             subtitle = item.subtitle,
                                             thumbnailUrl = item.thumbnailUrl,
                                         )
+                                        else -> openByName(
+                                            browseId = null,
+                                            name = item.title,
+                                            subtitle = null,
+                                            type = BrowseType.ARTIST,
+                                            artwork = item.thumbnailUrl,
+                                        )
                                     }
                                 },
                                 onItemLongPress = onShelfLongPress,
@@ -3723,23 +3980,27 @@ private fun ISAISambavamApp(
                                 onMoodsShowAll = { navigator.push(AppRoute.Moods) },
                                 // Nothing on Home is seen while the greeting covers it.
                                 artworkMotion = artworkMotion,
-                                replayYear = replayYearBadge,
-                                personalGreetingPrimary = PersonalProfileStore.greetingForHome(personalProfile).first,
-                                personalGreetingSecondary = PersonalProfileStore.greetingForHome(personalProfile).second,
-                                profileInitials = personalProfile.initials,
-                                onProfileClick = { navigator.push(AppRoute.PersonalProfile) },
-                                languageSummaryLabel = if (personalProfile.recommendationMode == RecommendationLanguageMode.ALL) {
-                                    "All Languages"
-                                } else {
-                                    personalProfile.preferredLanguages.take(2).joinToString(" · ") { it.englishName }
-                                        .ifBlank { "Languages" }
-                                },
-                                onLanguageShortcutClick = { navigator.push(AppRoute.MusicLanguages) },
-                                showWrappedPromo = showWrappedHomePromo,
-                                onWrappedPromoClick = { navigator.push(AppRoute.IsaiWrapped) },
+                                replayYear = null,
+                                personalGreetingPrimary = null,
+                                personalGreetingSecondary = null,
+                                profileInitials = null,
+                                onProfileClick = null,
+                                languageSummaryLabel = null,
+                                onLanguageShortcutClick = null,
+                                showWrappedPromo = false,
+                                onWrappedPromoClick = null,
                                 strictLanguageFilterEmpty = homeStrictFilterEmpty,
                                 onUsePreferredLanguages = viewModel::switchToPreferredLanguageMode,
                                 onIncludeUnknownLanguages = viewModel::enableIncludeUnknownLanguages,
+                                featuredArtists = homeFeaturedArtists,
+                                wrappedFooter = { state ->
+                                    homeWrappedChapters(
+                                        listState = state,
+                                        report = homeWrappedReport,
+                                        profile = personalProfile,
+                                        onOpenShare = { shareWrappedTarget = it },
+                                    )
+                                },
                                 onTopPickLongPress = { pick ->
                                     pick.browseId?.let { browseId ->
                                         onShelfLongPress(
@@ -3797,198 +4058,56 @@ private fun ISAISambavamApp(
                                 pullState = explorePull,
                                 contentPadding = listPadding,
                             )
-                            TAB_SEARCH -> SearchScreen(
-                                query = query,
-                                onQueryChange = viewModel::onQueryChange,
-                                filter = filter,
+                            TAB_ARTISTS -> ArtistsScreen(
+                                title = artistsLabel,
+                                state = artistsState,
+                                profile = personalProfile,
                                 currentSong = player.song,
                                 isPlaying = player.isPlaying,
-                                onFilterChange = viewModel::onFilterChange,
-                                results = results,
-                                loadingMore = searchLoadingMore,
-                                onLoadMore = viewModel::loadMoreSearchResults,
-                                listState = searchListState,
-                                scrollResetTrigger = searchScrollReset,
-                                focusRequested = searchFocusRequested,
-                                onFocusHandled = { searchFocusRequested = false },
-                                // Search hits are alternatives to each other, not a running
-                                // order — play the one tapped and build a station from it.
-                                onSongClick = { songs, index ->
-                                    songs.getOrNull(index)?.let { song ->
-                                        viewModel.recordEntity(SearchHistoryEntity(
-                                            id = song.videoId,
-                                            title = song.title,
-                                            subtitle = song.artist.ifEmpty { "" },
-                                            artworkUrl = song.thumbnailUrl,
-                                            entityType = EntityType.TRACK,
-                                        ))
-                                        playRadio(song, QueueSource(searchLabel, PlaybackSourceType.SEARCH))
-                                    }
-                                },
-                                onSongLongPress = openSongMenu,
-                                onSongSwipe = onSongSwipe,
-                                onTopResultPlay = { song ->
-                                    viewModel.recordEntity(SearchHistoryEntity(
-                                        id = song.videoId,
-                                        title = song.title,
-                                        subtitle = song.artist.ifEmpty { "" },
-                                        artworkUrl = song.thumbnailUrl,
-                                        entityType = EntityType.TRACK,
-                                    ))
-                                    playRadio(song, QueueSource(searchLabel, PlaybackSourceType.SEARCH))
-                                },
-                                onTopResultPlaylist = { song ->
-                                    viewModel.recordEntity(SearchHistoryEntity(
-                                        id = song.videoId,
-                                        title = song.title,
-                                        subtitle = song.artist.ifEmpty { "" },
-                                        artworkUrl = song.thumbnailUrl,
-                                        entityType = EntityType.TRACK,
-                                    ))
-                                    viewModel.loadPlaylists()
-                                    playlistTarget = song
-                                },
-                                onBrowseClick = { item ->
-                                    viewModel.recordEntity(SearchHistoryEntity(
-                                        id = item.browseId ?: "",
-                                        title = item.title,
-                                        subtitle = item.subtitle.ifBlank { "" },
-                                        artworkUrl = item.thumbnailUrl,
-                                        entityType = when (item.type) {
-                                            BrowseType.ALBUM -> EntityType.ALBUM
-                                            BrowseType.ARTIST -> EntityType.ARTIST
-                                            BrowseType.PLAYLIST -> EntityType.PLAYLIST
-                                            BrowseType.OTHER -> EntityType.OTHER
-                                        },
-                                    ))
-                                    viewModel.openDetail(
-                                        browseId = item.browseId,
-                                        title = item.title,
-                                        subtitle = item.subtitle,
-                                        thumbnailUrl = item.thumbnailUrl,
-                                        type = item.type,
+                                listState = artistsListState,
+                                refreshing = MainViewModel.Feed.ARTISTS in refreshing,
+                                onRefresh = { viewModel.refresh(MainViewModel.Feed.ARTISTS) },
+                                pullState = artistsPull,
+                                onRetry = viewModel::loadArtists,
+                                onOpenSelectedArtist = { artist ->
+                                    openByName(
+                                        browseId = artist.browseId ?: artist.id.takeIf { it.startsWith("UC") },
+                                        name = artist.name,
+                                        subtitle = null,
+                                        type = BrowseType.ARTIST,
+                                        artwork = artist.thumbnailUrl,
                                     )
                                 },
-                                onBrowseLongPress = { item ->
-                                    // A search row does say what it is, so its own type is
-                                    // better than what the browse id can be read to mean.
-                                    if (item.type != BrowseType.ARTIST) {
-                                        openBrowseMenu(
-                                            BrowseTarget(
-                                                browseId = item.browseId,
-                                                title = item.title,
-                                                subtitle = item.subtitle,
-                                                thumbnailUrl = item.thumbnailUrl,
-                                                type = item.type,
-                                                downloadId = downloadIdFor(item.browseId),
-                                            ),
+                                onOpenRecommendedArtist = { item ->
+                                    openByName(
+                                        browseId = item.browseId,
+                                        name = item.title,
+                                        subtitle = item.subtitle,
+                                        type = BrowseType.ARTIST,
+                                        artwork = item.thumbnailUrl,
+                                    )
+                                },
+                                onOpenCollection = { item ->
+                                    val browseId = item.browseId
+                                    val song = shelfSong(item)
+                                    when {
+                                        browseId != null -> viewModel.openDetail(
+                                            browseId = browseId,
+                                            title = item.title,
+                                            subtitle = item.subtitle,
+                                            thumbnailUrl = item.thumbnailUrl,
+                                        )
+                                        song != null -> playRadio(
+                                            song,
+                                            QueueSource(artistsLabel, PlaybackSourceType.HOME),
                                         )
                                     }
                                 },
-                                history = searchHistory,
-                                suggestions = searchSuggestions,
-                                typeaheadResults = viewModel.typeaheadResults.collectAsStateWithLifecycle().value,
-                                onSubmit = viewModel::submitSearch,
-                                // Suggestions land in search history via searchFor → recordSearch.
-                                // History items (onHistoryClick) navigate/play without re-logging.
-                                onSuggestionClick = viewModel::searchFor,
-                                onHistoryClick = { entity ->
-                                    // Tap a history entity: navigate to it or play it directly.
-                                    // Do NOT recordEntity here — tapping an existing history item
-                                    // must not update its timestamp and push it to the top.
-                                    when (entity.entityType) {
-                                        EntityType.TRACK -> {
-                                            // Play the track by its video id
-                                            playRadio(
-                                                com.isaisambavam.app.data.model.Song(
-                                                    videoId = entity.id,
-                                                    title = entity.title,
-                                                    artist = entity.subtitle,
-                                                    thumbnailUrl = entity.artworkUrl,
-                                                ),
-                                                QueueSource(entity.title, PlaybackSourceType.SEARCH),
-                                            )
-                                        }
-                                        EntityType.ALBUM, EntityType.ARTIST, EntityType.PLAYLIST, EntityType.OTHER -> {
-                                            viewModel.openDetail(
-                                                browseId = entity.id,
-                                                title = entity.title,
-                                                subtitle = entity.subtitle,
-                                                thumbnailUrl = entity.artworkUrl,
-                                            )
-                                        }
-                                    }
-                                },
-                                onHistoryRemove = viewModel::removeSearch,
-                                onHistoryClear = viewModel::clearSearchHistory,
-                                onTypeaheadLongPress = openSongMenu,
-                                contentPadding = listPadding,
-                                // Snug under the bar rather than a page's breathing
-                                // gap below it: the field is in the bar (see the bar's
-                                // accessory), so what comes next is the field's own
-                                // suggestions and filters, and a gap reads as a break.
-                                topPadding = topBarHeight() + 4.dp,
-                                showField = false,
-                                // The settings page's own two-state selector, so the
-                                // app has one look for "pick one of these".
-                                sourceSwitcher = {
-                                    SegmentedControl(
-                                        options = listOf(
-                                            stringResource(R.string.search_source_youtube),
-                                            stringResource(R.string.library),
-                                            stringResource(R.string.search_source_addons),
-                                        ),
-                                        selectedIndex = searchSource.ordinal,
-                                        onSelect = { index -> onSearchSourceChange(SearchSource.entries[index]) },
-                                    )
-                                },
-                                searchingLibrary = searchSource == SearchSource.LIBRARY,
-                                libraryResults = libraryResults,
-                                searchingAddons = searchSource == SearchSource.ADDONS,
-                                addonResults = addonResults,
-                                isBlocked = { song ->
-                                    val configId = SourceRegistry.parseTrackKey(song.videoId)?.first
-                                    !SourceRegistry.permitsForPlayback(configId, addonCeiling)
-                                },
-                                onBlockedSongClick = { song -> blockedAddonSong = song },
-                                addonHistory =viewModel.addonSearchHistory.collectAsStateWithLifecycle().value,
-                                onAddonHistoryClick = { term ->
-                                    viewModel.onQueryChange(term)
-                                    viewModel.submitSearch()
-                                },
-                                onAddonHistoryRemove = viewModel::removeAddonSearch,
-                                onAddonHistoryClear = viewModel::clearAddonSearchHistory,
-                                // The same queue opening the Local Music folder and
-                                // tapping the row there would give.
-                                onLibrarySongClick = { songs, index ->
-                                    playFrom(
-                                        songs,
-                                        index,
-                                        if (searchSource == SearchSource.ADDONS) {
-                                            QueueSource(
-                                                context.getString(R.string.search_source_addons),
-                                                PlaybackSourceType.BROWSE,
-                                                "addons:search",
-                                            )
-                                        } else {
-                                            QueueSource(
-                                                context.getString(R.string.local_music),
-                                                PlaybackSourceType.BROWSE,
-                                                "local:all",
-                                            )
-                                        },
-                                    )
-                                },
-                            )
-                            TAB_RADIO -> MixesScreen(
-                                title = radioLabel,
-                                state = mixesState,
-                                signedIn = signedIn,
-                                listState = mixesListState,
-                                // A mix opens as the playlist it is, as its card
-                                // does on Home and in the web player.
-                                onItemClick = { item ->
-                                    item.browseId?.let { browseId ->
+                                onCollectionLongPress = onShelfLongPress,
+                                onPlaySong = { item ->
+                                    shelfSong(item)?.let { song ->
+                                        playRadio(song, QueueSource(artistsLabel, PlaybackSourceType.HOME))
+                                    } ?: item.browseId?.let { browseId ->
                                         viewModel.openDetail(
                                             browseId = browseId,
                                             title = item.title,
@@ -3997,12 +4116,34 @@ private fun ISAISambavamApp(
                                         )
                                     }
                                 },
-                                onItemLongPress = onShelfLongPress,
-                                onRetry = viewModel::loadMixes,
-                                onSignIn = { webSession = WebSessionMode.SIGN_IN },
-                                refreshing = MainViewModel.Feed.MIXES in refreshing,
-                                onRefresh = { viewModel.refresh(MainViewModel.Feed.MIXES) },
-                                pullState = mixesPull,
+                                onSongLongPress = onShelfLongPress,
+                                onEditFavourites = { editingFavouriteArtists = true },
+                                onOpenLanguagePrefs = { navigator.push(AppRoute.MusicLanguages) },
+                                contentPadding = listPadding,
+                            )
+                            TAB_VIDEOS -> VideosScreen(
+                                title = videosLabel,
+                                state = videosState,
+                                selectedCategory = videoCategory,
+                                onSelectCategory = viewModel::setVideoCategory,
+                                currentSong = player.song,
+                                isPlaying = player.isPlaying,
+                                listState = videosListState,
+                                refreshing = MainViewModel.Feed.VIDEOS in refreshing,
+                                onRefresh = { viewModel.refresh(MainViewModel.Feed.VIDEOS) },
+                                pullState = videosPull,
+                                loadingMore = videosLoadingMore,
+                                onLoadMore = viewModel::loadMoreVideos,
+                                onRetry = viewModel::loadVideos,
+                                onPlayVideo = { video ->
+                                    val videoSong = video.copy(isVideo = true)
+                                    com.isaisambavam.app.playback.MusicOnlyPlayback.keep(videoSong.videoId)
+                                    playRadio(videoSong, QueueSource(videosLabel, PlaybackSourceType.EXPLORE))
+                                    showNowPlaying = true
+                                },
+                                onVideoLongPress = { video ->
+                                    openSongMenu(video.copy(isVideo = true))
+                                },
                                 contentPadding = listPadding,
                             )
                             else -> {
@@ -4023,18 +4164,7 @@ private fun ISAISambavamApp(
                                 onNewPlaylist = { creatingPlaylist = true },
                                 onImportSpotifyPlaylist = null,
                                 onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
-                                replay = {
-                                    LibraryReplayEntry(
-                                        cards = replayCards,
-                                        loading = replay.loading,
-                                        holder = account?.name.orEmpty(),
-                                        memberSince = replay.memberSince,
-                                        onOpenReplay = { page ->
-                                            replayLandingPage = page
-                                            navigator.push(AppRoute.Replay)
-                                        },
-                                    )
-                                },
+                                replay = {},
                                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                 onRetry = viewModel::loadLibrary,
                                 refreshing = MainViewModel.Feed.LIBRARY in refreshing,
@@ -4155,7 +4285,8 @@ private fun ISAISambavamApp(
                         AppRoute.Replay -> stringResource(R.string.replay)
                         AppRoute.PersonalProfile -> "Personal Profile"
                         AppRoute.MusicLanguages -> "Music Languages"
-                        AppRoute.IsaiWrapped -> "ISAI Wrapped"
+                        AppRoute.IsaiWrapped -> "CasCade Wrapped"
+                        AppRoute.Search -> searchLabel
                         null -> when {
                             detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
                             detail != null -> detail.title
@@ -4182,11 +4313,13 @@ private fun ISAISambavamApp(
                             detail != null && detailActiveShelf != null -> true
                             detail != null -> detailScrolled
                             selectedMoodGenre != null -> true
-                            else -> scrolled || selectedTab == TAB_SEARCH
+                            else -> scrolled
                         }
                     },
-                    refreshing = currentFeed != null && currentFeed in refreshing,
-                    pullFraction = { currentPull?.distanceFraction ?: 0f },
+                    refreshing = currentFeed != null && currentFeed != MainViewModel.Feed.HOME && currentFeed in refreshing,
+                    pullFraction = {
+                        if (currentFeed == MainViewModel.Feed.HOME) 0f else currentPull?.distanceFraction ?: 0f
+                    },
                     // The same step the back gesture takes — see [goBack] —
                     // offered on anything pushed over a tab.
                     onBack = when {
@@ -4194,9 +4327,9 @@ private fun ISAISambavamApp(
                         else -> null
                     },
                     modifier = Modifier.align(Alignment.TopCenter),
-                    // Only on the Search tab itself, not on anything pushed over it.
+                    // Only on the Search route itself, not behind detail pages over it.
                     accessory = if (
-                        selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null
+                        route == AppRoute.Search && detail == null && selectedMoodGenre == null
                     ) {
                         {
                             // The search field lives up here in the bar, beside the
@@ -4448,6 +4581,21 @@ private fun ISAISambavamApp(
                             if (route != AppRoute.Downloads) {
                                 TopBarDownloadButton(onClick = { navigator.push(AppRoute.Downloads) })
                             }
+                            if (route != AppRoute.Search && !isReleaseDetail) {
+                                IconButton(
+                                    onClick = {
+                                        viewModel.onQueryChange("")
+                                        searchFocusRequested = true
+                                        navigator.push(AppRoute.Search)
+                                    },
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Search,
+                                        contentDescription = searchLabel,
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
                             // Not on a release page, whose pill already carries
                             // three of its own controls — Apple Music leaves the
                             // profile off its album pages too.
@@ -4489,23 +4637,15 @@ private fun ISAISambavamApp(
                     navigator.clear()
                     viewModel.closeMoodGenre()
                     selectedTab = index
-
-                    // Every search tab tap resets the field, focuses it, and opens
-                    // the keyboard through SearchScreen's focus request.
-                    if (index == TAB_SEARCH) {
-                        viewModel.onQueryChange("")
-                        searchFocusRequested = true
-                    }
                 }
 
                 val haptics = rememberHaptics()
                 val scrollScope = rememberCoroutineScope()
                 var scrollJob by remember { mutableStateOf<Job?>(null) }
-                /** Scroll the current tab's list back to top when the active tab is tapped (excludes Search). */
+                /** Scroll the current tab's list back to top when the active tab is tapped. */
                 val onActiveTabTap: () -> Unit = fun() {
                     // Capture overlay state at tap time, before any navigation handler clears it.
                     if (route != null || detail != null || selectedMoodGenre != null) return
-                    if (selectedTab == TAB_SEARCH) return
                     haptics.play(Haptic.Select)
                     scrollJob?.cancel()
                     scrollJob = scrollScope.launch {
@@ -5781,27 +5921,23 @@ private fun ISAISambavamApp(
         // ---- Welcome (once; under the sign-in WebView it can open) ----
         // There from the first frame, so no way in; on the way out it drops
         // like a dismissed sheet onto the app it was standing in front of.
-        AnimatedVisibility(
-            visibleState = onboardingShown,
-            enter = EnterTransition.None,
-            exit = slideOutVertically(
-                tween<IntOffset>(durationMillis = 560, easing = OnboardingDismissEasing),
-            ) { it },
-        ) {
-            OnboardingScreen(
-                onFinish = {
-                    AppSettings.setOnboardingComplete()
-                    showCinematicIntroFromSettings = false
-                },
-                onDismiss = if (showCinematicIntroFromSettings) {
-                    { showCinematicIntroFromSettings = false }
-                } else {
-                    null
-                },
-                onNameChosen = ListenTogether::setNickname,
-                active = !splashVisible,
-            )
-        }
+        OnboardingAndWrappedOverlays(
+            onboardingShown = onboardingShown,
+            showCinematicIntroFromSettings = showCinematicIntroFromSettings,
+            splashVisible = splashVisible,
+            shareWrappedTarget = shareWrappedTarget,
+            personalProfile = personalProfile,
+            editingFavouriteArtists = editingFavouriteArtists,
+            onFinishOnboarding = {
+                AppSettings.setOnboardingComplete()
+                showCinematicIntroFromSettings = false
+                selectedTab = TAB_HOME
+                viewModel.loadHome(rebuildTopPicks = true, forceFresh = true)
+            },
+            onDismissOnboarding = { showCinematicIntroFromSettings = false },
+            onDismissWrappedShare = { shareWrappedTarget = null },
+            onCloseEditArtists = { editingFavouriteArtists = false },
+        )
 
         // ---- Google sign-in (full screen WebView) ----
         webSession?.let { mode ->
@@ -6269,84 +6405,6 @@ private fun ISAISambavamApp(
         // At the root with the source editor, and for the same two reasons: it
         // is a haze card that has to sample the backdrop it is *not* inside,
         // and a full-window scrim that has to be full-window.
-        if (editingPartyServer) {
-            PartyServerEditor(
-                hazeState = hazeState,
-                onDismiss = { editingPartyServer = false },
-            )
-        }
-
-        if (editingSignatureApi) {
-            SignatureApiEditor(
-                hazeState = hazeState,
-                onDismiss = { editingSignatureApi = false },
-            )
-        }
-
-        editingSource?.let { config ->
-            SourceEditorAlert(
-                hazeState = hazeState,
-                config = config,
-                onDismiss = { editingSource = null },
-                onSaved = { editingSource = null },
-                onDelete = {
-                    SourceRegistry.remove(config.id)
-                    editingSource = null
-                },
-                scope = scope,
-            )
-        }
-
-        choosingSourceQuality?.let { config ->
-            ChoiceAlert(
-                hazeState = hazeState,
-                title = stringResource(R.string.audio_quality),
-                message = null,
-                options = config.qualityOptions,
-                selected = config.activeQuality,
-                label = { it?.label.orEmpty() },
-                onSelect = { option ->
-                    // Off the stored config, not the one this list opened with:
-                    // a probe may have refreshed it since.
-                    SourceRegistry.config(config.id)?.let {
-                        SourceRegistry.update(it.copy(pickedQuality = option?.value))
-                    }
-                    choosingSourceQuality = null
-                },
-                onDismiss = { choosingSourceQuality = null },
-            )
-        }
-
-        if (confirmJioSaavn) {
-            ConfirmationAlert(
-                hazeState = hazeState,
-                title = stringResource(R.string.enable_jiosaavn),
-                description = stringResource(R.string.jiosaavn_mismatch_warning),
-                confirmLabel = stringResource(R.string.enable_anyway),
-                onConfirm = {
-                    SourceRegistry.configs.value
-                        .firstOrNull { it.kind == SourceKind.JIOSAAVN }
-                        ?.let { SourceRegistry.setEnabled(it.id, true) }
-                    confirmJioSaavn = false
-                },
-                onDismiss = { confirmJioSaavn = false },
-            )
-        }
-
-        confirmBitPerfect?.let { mode ->
-            ConfirmationAlert(
-                hazeState = hazeState,
-                title = stringResource(R.string.bit_perfect_confirm_title),
-                description = stringResource(R.string.bit_perfect_confirm_message),
-                confirmLabel = stringResource(R.string.enable),
-                onConfirm = {
-                    AppSettings.setBitPerfectMode(mode)
-                    confirmBitPerfect = null
-                },
-                onDismiss = { confirmBitPerfect = null },
-            )
-        }
-
         // Google Drive backup's questions; see DriveBackupAlertsHost.
         DriveBackupAlertsHost(
             alerts = driveAlerts,
@@ -6355,49 +6413,255 @@ private fun ISAISambavamApp(
             onRestoreStarted = { if (navigator.visibleRoute() == AppRoute.DriveDevices) navigator.pop() },
         )
 
-        if (confirmFixedVolume) {
-            ConfirmationAlert(
-                hazeState = hazeState,
-                title = stringResource(R.string.usb_allow_fixed_volume_confirm_title),
-                description = stringResource(R.string.usb_allow_fixed_volume_confirm_message),
-                confirmLabel = stringResource(R.string.enable),
-                onConfirm = {
-                    AppSettings.setUsbAllowFixedVolume(true)
-                    confirmFixedVolume = false
-                },
-                onDismiss = { confirmFixedVolume = false },
+        SourceAndAddonAlerts(
+            hazeState = hazeState,
+            scope = scope,
+            editingPartyServer = editingPartyServer,
+            onDismissPartyServer = { editingPartyServer = false },
+            editingSignatureApi = editingSignatureApi,
+            onDismissSignatureApi = { editingSignatureApi = false },
+            editingSource = editingSource,
+            onClearEditingSource = { editingSource = null },
+            choosingSourceQuality = choosingSourceQuality,
+            onClearSourceQuality = { choosingSourceQuality = null },
+            confirmJioSaavn = confirmJioSaavn,
+            onClearConfirmJioSaavn = { confirmJioSaavn = false },
+            confirmBitPerfect = confirmBitPerfect,
+            onClearConfirmBitPerfect = { confirmBitPerfect = null },
+            confirmFixedVolume = confirmFixedVolume,
+            onClearConfirmFixedVolume = { confirmFixedVolume = false },
+            blockedAddonSong = blockedAddonSong,
+            onClearBlockedAddonSong = { blockedAddonSong = null },
+            addonLeftOutOfDownload = addonLeftOutOfDownload,
+            onClearAddonLeftOutOfDownload = { addonLeftOutOfDownload = null },
+            inOwnWindow = playerRaised || songActions != null || browseActions != null,
+        )
+
+    }
+}
+
+@Composable
+private fun OnboardingAndWrappedOverlays(
+    onboardingShown: MutableTransitionState<Boolean>,
+    showCinematicIntroFromSettings: Boolean,
+    splashVisible: Boolean,
+    shareWrappedTarget: WrappedReport?,
+    personalProfile: PersonalProfileState,
+    editingFavouriteArtists: Boolean,
+    onFinishOnboarding: () -> Unit,
+    onDismissOnboarding: () -> Unit,
+    onDismissWrappedShare: () -> Unit,
+    onCloseEditArtists: () -> Unit,
+) {
+    AnimatedVisibility(
+        visibleState = onboardingShown,
+        enter = EnterTransition.None,
+        exit = slideOutVertically(
+            tween<IntOffset>(durationMillis = 560, easing = OnboardingDismissEasing),
+        ) { it },
+    ) {
+        key(personalProfile.onboardingResetEpoch, showCinematicIntroFromSettings) {
+            OnboardingScreen(
+                onFinish = onFinishOnboarding,
+                onDismiss = if (showCinematicIntroFromSettings) onDismissOnboarding else null,
+                onNameChosen = ListenTogether::setNickname,
+                active = !splashVisible,
+                initialStage = if (showCinematicIntroFromSettings) 0 else null,
             )
         }
+    }
 
-        // Over the page and its frosted bars, under nothing but the alerts.
-        DacVolumeHud(hazeState)
-
-        blockedAddonSong?.let { song ->
-            AddonBlockedAlert(
-                hazeState = hazeState,
-                song = song,
-                onDismiss = { blockedAddonSong = null },
-            )
+    if (editingFavouriteArtists) {
+        var draftArtists by remember(personalProfile.selectedArtists) {
+            mutableStateOf<List<SelectedArtist>>(personalProfile.selectedArtists)
         }
-
-        addonLeftOutOfDownload?.let { (addon, why) ->
-            InfoAlert(
-                hazeState = hazeState,
-                title = stringResource(R.string.download_addon_left_out_title, addon),
-                description = when (why) {
-                    SourceRegistry.DownloadExclusion.DOWNLOADS_NOT_ALLOWED ->
-                        stringResource(R.string.download_addon_not_allowed, addon)
-                    SourceRegistry.DownloadExclusion.NEEDS_LOSSLESS_OUTPUT ->
-                        stringResource(R.string.download_addon_needs_lossless_output, addon)
-                },
-                onDismiss = { addonLeftOutOfDownload = null },
-                // A download can be asked for from the player or from either
-                // menu, and each is a window of its own over this one. Drawn
-                // here, the alert opened behind whichever it was.
-                inOwnWindow = playerRaised || songActions != null || browseActions != null,
-            )
+        BackHandler { onCloseEditArtists() }
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = Color(0xFFFFF8F3),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .imePadding(),
+            ) {
+                StageThreeArtistSelection(
+                    selectedArtists = draftArtists,
+                    reducedMotion = false,
+                    onToggleArtist = { artist ->
+                        val exists = draftArtists.any {
+                            it.id.equals(artist.id, ignoreCase = true) ||
+                                it.name.equals(artist.name, ignoreCase = true)
+                        }
+                        draftArtists = if (exists) {
+                            draftArtists.filterNot {
+                                it.id.equals(artist.id, ignoreCase = true) ||
+                                    it.name.equals(artist.name, ignoreCase = true)
+                            }
+                        } else {
+                            draftArtists + artist
+                        }
+                    },
+                    onSkipForNow = onCloseEditArtists,
+                    onContinue = {
+                        PersonalProfileStore.setSelectedArtists(draftArtists)
+                        onCloseEditArtists()
+                    },
+                    skipLabel = "Cancel",
+                    continueLabel = if (draftArtists.isEmpty()) "Save (None)" else "Save (${draftArtists.size})",
+                )
+            }
         }
+    }
 
+    shareWrappedTarget?.let { target ->
+        WrappedShareDialog(
+            report = target,
+            profile = personalProfile,
+            onDismiss = onDismissWrappedShare,
+        )
+    }
+}
+
+@Composable
+private fun SourceAndAddonAlerts(
+    hazeState: HazeState,
+    scope: CoroutineScope,
+    editingPartyServer: Boolean,
+    onDismissPartyServer: () -> Unit,
+    editingSignatureApi: Boolean,
+    onDismissSignatureApi: () -> Unit,
+    editingSource: SourceConfig?,
+    onClearEditingSource: () -> Unit,
+    choosingSourceQuality: SourceConfig?,
+    onClearSourceQuality: () -> Unit,
+    confirmJioSaavn: Boolean,
+    onClearConfirmJioSaavn: () -> Unit,
+    confirmBitPerfect: BitPerfectMode?,
+    onClearConfirmBitPerfect: () -> Unit,
+    confirmFixedVolume: Boolean,
+    onClearConfirmFixedVolume: () -> Unit,
+    blockedAddonSong: Song?,
+    onClearBlockedAddonSong: () -> Unit,
+    addonLeftOutOfDownload: Pair<String, SourceRegistry.DownloadExclusion>?,
+    onClearAddonLeftOutOfDownload: () -> Unit,
+    inOwnWindow: Boolean,
+) {
+    if (editingPartyServer) {
+        PartyServerEditor(
+            hazeState = hazeState,
+            onDismiss = onDismissPartyServer,
+        )
+    }
+
+    if (editingSignatureApi) {
+        SignatureApiEditor(
+            hazeState = hazeState,
+            onDismiss = onDismissSignatureApi,
+        )
+    }
+
+    editingSource?.let { config ->
+        SourceEditorAlert(
+            hazeState = hazeState,
+            config = config,
+            onDismiss = onClearEditingSource,
+            onSaved = onClearEditingSource,
+            onDelete = {
+                SourceRegistry.remove(config.id)
+                onClearEditingSource()
+            },
+            scope = scope,
+        )
+    }
+
+    choosingSourceQuality?.let { config ->
+        ChoiceAlert(
+            hazeState = hazeState,
+            title = stringResource(R.string.audio_quality),
+            message = null,
+            options = config.qualityOptions,
+            selected = config.activeQuality,
+            label = { it?.label.orEmpty() },
+            onSelect = { option ->
+                SourceRegistry.config(config.id)?.let {
+                    SourceRegistry.update(it.copy(pickedQuality = option?.value))
+                }
+                onClearSourceQuality()
+            },
+            onDismiss = onClearSourceQuality,
+        )
+    }
+
+    if (confirmJioSaavn) {
+        ConfirmationAlert(
+            hazeState = hazeState,
+            title = stringResource(R.string.enable_jiosaavn),
+            description = stringResource(R.string.jiosaavn_mismatch_warning),
+            confirmLabel = stringResource(R.string.enable_anyway),
+            onConfirm = {
+                SourceRegistry.configs.value
+                    .firstOrNull { it.kind == SourceKind.JIOSAAVN }
+                    ?.let { SourceRegistry.setEnabled(it.id, true) }
+                onClearConfirmJioSaavn()
+            },
+            onDismiss = onClearConfirmJioSaavn,
+        )
+    }
+
+    confirmBitPerfect?.let { mode ->
+        ConfirmationAlert(
+            hazeState = hazeState,
+            title = stringResource(R.string.bit_perfect_confirm_title),
+            description = stringResource(R.string.bit_perfect_confirm_message),
+            confirmLabel = stringResource(R.string.enable),
+            onConfirm = {
+                AppSettings.setBitPerfectMode(mode)
+                onClearConfirmBitPerfect()
+            },
+            onDismiss = onClearConfirmBitPerfect,
+        )
+    }
+
+    if (confirmFixedVolume) {
+        ConfirmationAlert(
+            hazeState = hazeState,
+            title = stringResource(R.string.usb_allow_fixed_volume_confirm_title),
+            description = stringResource(R.string.usb_allow_fixed_volume_confirm_message),
+            confirmLabel = stringResource(R.string.enable),
+            onConfirm = {
+                AppSettings.setUsbAllowFixedVolume(true)
+                onClearConfirmFixedVolume()
+            },
+            onDismiss = onClearConfirmFixedVolume,
+        )
+    }
+
+    DacVolumeHud(hazeState)
+
+    blockedAddonSong?.let { song ->
+        AddonBlockedAlert(
+            hazeState = hazeState,
+            song = song,
+            onDismiss = onClearBlockedAddonSong,
+        )
+    }
+
+    addonLeftOutOfDownload?.let { (addon, why) ->
+        InfoAlert(
+            hazeState = hazeState,
+            title = stringResource(R.string.download_addon_left_out_title, addon),
+            description = when (why) {
+                SourceRegistry.DownloadExclusion.DOWNLOADS_NOT_ALLOWED ->
+                    stringResource(R.string.download_addon_not_allowed, addon)
+                SourceRegistry.DownloadExclusion.NEEDS_LOSSLESS_OUTPUT ->
+                    stringResource(R.string.download_addon_needs_lossless_output, addon)
+            },
+            onDismiss = onClearAddonLeftOutOfDownload,
+            inOwnWindow = inOwnWindow,
+        )
     }
 }
 
@@ -6714,9 +6978,9 @@ private object PlayerSheetShape : Shape {
 
 private const val TAB_HOME = 0
 private const val TAB_EXPLORE = 1
-private const val TAB_RADIO = 2
-private const val TAB_LIBRARY = 3
-private const val TAB_SEARCH = 4
+private const val TAB_ARTISTS = 2
+private const val TAB_VIDEOS = 3
+private const val TAB_LIBRARY = 4
 
 /**
  * Smoothly scroll a LazyList back to the top with eased deceleration.
@@ -6737,13 +7001,13 @@ private suspend fun LazyListState.scrollToTopEased() {
     val estimatedDistance: Float = avgHeight * firstIndex + scrollOffset
 
     if (firstIndex > FAR_LIST_THRESHOLD) {
-        // Far list: jump to a bounded index near the top, then animate the remainder.
-        val targetIndex = firstIndex - FAR_LIST_THRESHOLD.coerceAtMost(firstIndex)
+        // Far list: jump near the top, then smoothly animate the remaining posters back to index 0.
+        val targetIndex = FAR_LIST_THRESHOLD.coerceAtMost(firstIndex)
         this.scrollToItem(targetIndex)
         kotlinx.coroutines.delay(16L) // layout settle after scrollToItem
-        val remainingOffset: Float = this.firstVisibleItemScrollOffset.toFloat() +
-            visibleItems.getOrNull(0)?.size?.toFloat().orZero()
-        if (remainingOffset > 0) {
+        val remainingOffset: Float = (avgHeight * targetIndex) +
+            this.firstVisibleItemScrollOffset.toFloat()
+        if (remainingOffset > 0f) {
             this.animateScrollBy(
                 value = -remainingOffset,
                 animationSpec = tween(SCROLL_TO_TOP_DURATION_MS, easing = FastOutSlowInEasing),

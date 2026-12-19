@@ -8,6 +8,8 @@ package com.isaisambavam.app.data.personal
  */
 object MusicLanguageClassifier {
 
+    const val CLASSIFIER_VERSION = 2
+
     fun classify(
         title: String,
         artist: String = "",
@@ -164,14 +166,19 @@ object MusicLanguageClassifier {
     }
 
     private val EXPLICIT_LANGUAGE_MARKERS: Map<MusicLanguage, List<String>> = mapOf(
-        MusicLanguage.TAMIL to listOf("tamil", "kollywood", "tamizh", "isai", "ilayaraja hits"),
+        MusicLanguage.TAMIL to listOf("tamil", "kollywood", "tamizh", "isai", "ilayaraja hits", "chennai"),
         MusicLanguage.MALAYALAM to listOf("malayalam", "mollywood"),
         MusicLanguage.TELUGU to listOf("telugu", "tollywood"),
         MusicLanguage.KANNADA to listOf("kannada", "sandalwood"),
-        MusicLanguage.HINDI to listOf("hindi", "bollywood"),
-        MusicLanguage.PUNJABI to listOf("punjabi"),
-        MusicLanguage.BENGALI to listOf("bengali", "bangla", "rabindra sangeet"),
-        MusicLanguage.MARATHI to listOf("marathi", "lavani"),
+        MusicLanguage.HINDI to listOf("hindi", "bollywood", "desi hip hop", "filmi", "bhajan", "ghazal", "indipop"),
+        MusicLanguage.PUNJABI to listOf("punjabi", "bhangra"),
+        MusicLanguage.BENGALI to listOf("bengali", "bangla", "rabindra sangeet", "tollygunge"),
+        MusicLanguage.MARATHI to listOf("marathi", "lavani", "marathi hits"),
+        MusicLanguage.OTHER to listOf(
+            "bhojpuri", "haryanvi", "rajasthani", "gujarati", "odia", "oriya",
+            "assamese", "marwadi", "k-pop", "kpop", "j-pop", "jpop", "reggaeton",
+            "latin pop", "mandopop", "cantopop", "arabic pop", "turkish pop",
+        ),
     )
 
     private val CURATED_ARTISTS: Map<MusicLanguage, List<String>> = mapOf(
@@ -179,21 +186,19 @@ object MusicLanguageClassifier {
             "anirudh ravichander", "a.r. rahman", "a. r. rahman", "ilaiyaraaja", "ilayaraja",
             "yuvan shankar raja", "harris jayaraj", "g.v. prakash", "g. v. prakash",
             "santhosh narayanan", "d. imman", "hiphop tamizha", "sean roldan", "govind vasantha",
-            "sam c.s.", "dharan kumar", "vijay antony", "sid sriram", "pradeep kumar",
-            "karthik", "chinmayi", "s.p. balasubrahmanyam", "s. p. balasubrahmanyam",
-            "k.j. yesudas", "janaki", "swarnalatha", "hariharan", "shankar mahadevan",
-            "andrea jeremiah", "dhanush", "vijay", "sai abhyankkar", "asak", "paal dabba",
+            "sam c.s.", "dharan kumar", "vijay antony", "pradeep kumar",
+            "dhanush", "sai abhyankkar", "asak", "paal dabba",
             "deva", "vidyasagar", "bharadwaj", "sirpy",
         ),
         MusicLanguage.MALAYALAM to listOf(
-            "vineeth sreenivasan", "k.s. chithra", "k. s. chithra", "sithara krishnakumar",
+            "vineeth sreenivasan", "sithara krishnakumar",
             "shaan rahman", "sushin shyam", "rex vijayan", "gopi sundar", "deepak dev",
             "jassie gift", "m. jayachandran", "alphons joseph", "dabzee", "job kurian",
             "hesham abdul wahab", "m.g. sreekumar", "m. g. sreekumar", "thaikkudam bridge",
         ),
         MusicLanguage.TELUGU to listOf(
             "devi sri prasad", "s. thaman", "thaman s", "m.m. keeravani", "m. m. keeravani",
-            "manisharma", "anup rubens", "mickey j meyer", "r.p. patnaik", "koti",
+            "manisharma", "anup rubens", "mickey j meyer", "r.p. patnaik",
             "ram miriyala", "mangli", "sunitha", "geetha madhuri", "bheems ceciroleo",
         ),
         MusicLanguage.KANNADA to listOf(
@@ -202,12 +207,12 @@ object MusicLanguageClassifier {
             "sanjith hegde", "chandan shetty", "vasuki vaibhav", "rajesh krishnan",
         ),
         MusicLanguage.HINDI to listOf(
-            "arijit singh", "pritam", "amit trivedi", "vishal-shekhar", "vishal dadlani",
-            "shekhar ravjiani", "shreya ghoshal", "sunidhi chauhan", "sonu nigam", "kk",
+            "pritam", "amit trivedi", "vishal-shekhar", "vishal dadlani",
+            "shekhar ravjiani", "sunidhi chauhan", "sonu nigam",
             "atif aslam", "sachin-jigar", "mithoon", "tanishk bagchi", "sachet-parampara",
             "armaan malik", "jubin nautiyal", "b praak", "mohit chauhan", "badshah",
             "yo yo honey singh", "kishore kumar", "lata mangeshkar", "asha bhosle", "mohammed rafi",
-            "udit narayan", "alka yagnik", "kumar sanu", "nukkad", "anuv jain", "prateek kuhad",
+            "udit narayan", "alka yagnik", "kumar sanu", "anuv jain", "prateek kuhad",
         ),
         MusicLanguage.PUNJABI to listOf(
             "diljit dosanjh", "ap dhillon", "sidhu moose wala", "karan aujla", "shubh",

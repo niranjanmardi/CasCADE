@@ -234,6 +234,7 @@ fun SettingsScreen(
     onOpenChoice: (SettingsChoiceKind) -> Unit = {},
     onOpenPersonalProfile: () -> Unit = {},
     onOpenMusicLanguages: () -> Unit = {},
+    onOpenArtists: () -> Unit = {},
     onOpenIsaiWrapped: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -479,12 +480,13 @@ fun SettingsScreen(
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
             )
 
-            SearchableSettingsGroup(search, header = "Your Experience") {
+            // 2. Personal Profile Info, 3. Music Language, 4. Artists
+            SearchableSettingsGroup(search) {
                 val profileName = personalProfile.displayName.ifBlank { "Create local profile" }
-                row("Personal Profile", profileName, "profile", "age", "name", "privacy") {
+                row("Personal Profile Info", profileName, "profile", "age", "name", "privacy") {
                     SettingsRow(
                         icon = SfIcons.Person,
-                        title = "Personal Profile",
+                        title = "Personal Profile Info",
                         subtitle = if (personalProfile.hasProfile) {
                             buildString {
                                 append(profileName)
@@ -501,81 +503,31 @@ fun SettingsScreen(
                 } else {
                     personalProfile.preferredLanguages.joinToString(", ") { it.englishName }.ifBlank { "All Languages" }
                 }
-                row("Music Languages", langSummary, "tamil", "hindi", "language", "recommendations") {
+                row("Music Language", langSummary, "tamil", "hindi", "language", "recommendations") {
                     SettingsRow(
                         icon = SfIcons.Language,
-                        title = "Music Languages",
+                        title = "Music Language",
                         subtitle = langSummary,
                         onClick = onOpenMusicLanguages,
                     )
                 }
-                row("ISAI Wrapped", "Music Age", "wrapped", "story", "stats", "share") {
+                val artistsSummary = if (personalProfile.selectedArtists.isNotEmpty()) {
+                    personalProfile.selectedArtists.joinToString(", ") { it.name }
+                } else {
+                    "Choose favourite artists"
+                }
+                row("Artists", artistsSummary, "favourite", "composer", "singer", "personalize") {
                     SettingsRow(
-                        icon = SfIcons.AutoAwesome,
-                        title = "ISAI Wrapped",
-                        subtitle = "Music Age, Era Personality & Story",
-                        onClick = onOpenIsaiWrapped,
+                        icon = SfIcons.MusicNote,
+                        title = "Artists",
+                        subtitle = artistsSummary,
+                        onClick = onOpenArtists,
                     )
                 }
             }
 
-            SearchableSettingsGroup(search) {
-                val scrobblingTitle = stringResource(R.string.scrobbling)
-                row(scrobblingTitle, "integrations", "scrobbling", "last.fm", "listenbrainz") {
-                    SettingsRow(
-                        icon = SfIcons.History,
-                        title = scrobblingTitle,
-                        subtitle = "Last.fm · ListenBrainz",
-                        onClick = onAccountScrobbling,
-                    )
-                }
-                val listenTogetherTitle = stringResource(R.string.listen_together)
-                row(listenTogetherTitle, "jam", "party", "sync", "friends") {
-                    SettingsRow(
-                        icon = SfIcons.Groups,
-                        title = listenTogetherTitle,
-                        subtitle = party.code?.let {
-                            stringResource(R.string.listen_together_in_party, it)
-                        } ?: stringResource(R.string.listen_together_subtitle),
-                        badge = party.members.size.takeIf { party.inParty && it > 1 }?.toString(),
-                        onClick = onListenTogether,
-                    )
-                }
-            }
-
-            // The row that used to sit at the top of this group was called
-            // "Lossless / HQ Audio" and toggled `SourceRegistry.setModuleEnabled` —
-            // it switched the *module source* on and off, not lossless. Sources
-            // above lists that as the module's own row now. Lossless itself is no
-            // longer a setting at all — see
-            // [SourceResolver.requestForNow][com.isaisambavam.app.data.sources.SourceResolver.requestForNow].
-            SearchableSettingsGroup(search, header = stringResource(R.string.audio_quality)) {
-                val sourceTitle = stringResource(R.string.source)
-                val sourceSubtitle = stringResource(R.string.sources_subtitle)
-                row(sourceTitle, sourceSubtitle, "addon", "lossless") {
-                    SettingsRow(
-                        icon = SfIcons.Extension,
-                        title = sourceTitle,
-                        subtitle = sourceSubtitle,
-                        onClick = onSources,
-                    )
-                }
-                // One line on purpose: it qualifies the row above rather than
-                // being a setting of its own, so it reads as part of Sources.
-                val directSourceTitle = stringResource(R.string.direct_source_stream)
-                // Drawn like the animated-cover cellular line: no icon, no divider.
-                row(directSourceTitle, "addon", "direct", "prefetch", "read-ahead", divided = false) {
-                    // Off for the length of a party: holding every fetch until a
-                    // track is about to play would leave this phone behind the
-                    // others at each sync — see [DirectSourceGate.isActive].
-                    SettingsSubRow(
-                        title = directSourceTitle,
-                        checked = directSourceStream && !party.inParty,
-                        onCheckedChange = AppSettings::setDirectSourceStream,
-                        subtitle = stringResource(R.string.direct_source_stream_in_party).takeIf { party.inParty },
-                        enabled = !party.inParty,
-                    )
-                }
+            // 5. Wi-Fi / Mobile Data
+            SearchableSettingsGroup(search, header = "Wi-Fi / Mobile Data") {
                 val onWifiTitle = stringResource(R.string.on_wifi)
                 row(onWifiTitle, "wi-fi", "streaming quality") {
                     SettingsRow(
@@ -587,7 +539,7 @@ fun SettingsScreen(
                     )
                 }
                 val onMobileDataTitle = stringResource(R.string.on_mobile_data)
-                row(onMobileDataTitle, "cellular", "streaming quality") {
+                row(onMobileDataTitle, "cellular", "mobile data", "streaming quality") {
                     SettingsRow(
                         icon = SfIcons.SignalCellularAlt,
                         title = onMobileDataTitle,
@@ -596,16 +548,10 @@ fun SettingsScreen(
                         onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_CELLULAR) },
                     )
                 }
-                // Sits with the quality ceilings rather than with Playback: it
-                // decides which version of a track gets fetched, the same question
-                // the two rows above answer, and not how one is played back.
-                //
-                // Greyed rather than hidden where the device can't decode E-AC-3.
-                // A missing row reads as a feature the app doesn't have; a disabled
-                // one with a reason under it is the difference between "BitChord
-                // has no Atmos" and "this phone has no Dolby decoder", and only the
-                // second is true. The stored preference is left untouched either
-                // way — see [AppSettings.dolbyAtmos].
+            }
+
+            // 6. Dolby Atmos
+            SearchableSettingsGroup(search, header = stringResource(R.string.dolby_atmos)) {
                 val dolbyAtmosTitle = stringResource(R.string.dolby_atmos)
                 row(dolbyAtmosTitle, "surround", "e-ac-3") {
                     BypassedByBitPerfect(bitPerfectReady) {
@@ -633,15 +579,16 @@ fun SettingsScreen(
                 }
             }
 
-            // The categories, each a page of its own — until there is a query,
-            // when their rows answer here instead (below).
+            // 7..13 in exact order:
+            // Music Movements, Appearance, Downloads, Playback, Local Music, App Language, Miscellaneous
             if (!searching) {
-                SettingsCategoryList(onOpen = onOpenSection)
-                if (watchAvailable) {
-                    SettingsGroup {
-                        WearOsSettingsRow(onClick = onWearOs)
-                    }
-                }
+                val selectedLanguage = AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
+                    ?: Locale.getDefault().toLanguageTag()
+                SettingsCategoryList(
+                    appLanguageSubtitle = stringResource(languageDisplayNameRes(selectedLanguage)),
+                    onOpen = onOpenSection,
+                    onAppLanguage = onAppLanguage,
+                )
             }
         }
 
@@ -1677,35 +1624,11 @@ fun SettingsScreen(
         }
 
         if (shows(SettingsCategory.YOUR_DATA)) SearchableSettingsGroup(search, header = stringResource(R.string.your_data)) {
-            row("ISAI Wrapped", "music age", "wrapped", "story", "stats") {
-                SettingsRow(
-                    icon = SfIcons.AutoAwesome,
-                    title = "ISAI Wrapped",
-                    subtitle = "Music Age, Listening Era & Story",
-                    onClick = onOpenIsaiWrapped,
-                )
-            }
-            row("Personal Profile & Privacy", "profile", "analytics", "privacy") {
-                SettingsRow(
-                    icon = SfIcons.Person,
-                    title = "Personal Profile",
-                    subtitle = "Manage local profile, analytics & data",
-                    onClick = onOpenPersonalProfile,
-                )
-            }
-            row("Music Languages", "language", "recommendations", "tamil") {
-                SettingsRow(
-                    icon = SfIcons.Language,
-                    title = "Music Languages",
-                    subtitle = "Customize recommendation languages",
-                    onClick = onOpenMusicLanguages,
-                )
-            }
             row("Listening Analytics", "analytics", "privacy", "wrapped") {
                 SettingsRow(
                     icon = SfIcons.BarChart,
                     title = "Listening Analytics",
-                    subtitle = "Record local playback stats for ISAI Wrapped",
+                    subtitle = "Record local playback stats for CasCade Wrapped",
                     trailing = {
                         IosSwitch(
                             checked = personalProfile.analyticsEnabled,
@@ -1713,15 +1636,6 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { PersonalProfileStore.setAnalyticsEnabled(!personalProfile.analyticsEnabled) },
-                )
-            }
-            val replayTitle = stringResource(R.string.replay)
-            row(replayTitle, "stats", "history", "wrapped") {
-                SettingsRow(
-                    icon = SfIcons.BarChart,
-                    title = replayTitle,
-                    subtitle = stringResource(R.string.replay_subtitle),
-                    onClick = onOpenReplay,
                 )
             }
             val workOutGenresTitle = stringResource(R.string.work_out_genres)
@@ -1939,64 +1853,68 @@ fun SettingsScreen(
                     onClick = { AppSettings.setShowNerdStats(!nerdStats) },
                 )
             }
-            val appIconTitle = stringResource(R.string.app_icon)
-            row(appIconTitle, "icon", "launcher", "logo") {
-                var selectedIcon by remember { mutableStateOf(AppIcon.current(context)) }
-                SettingsRow(icon = SfIcons.Apps, title = appIconTitle)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    AppIcon.entries.forEach { option ->
-                        val selected = option == selectedIcon
-                        Column(
-                            modifier = Modifier
-                                .width(84.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable {
-                                    selectedIcon = option
-                                    AppIcon.apply(context, option)
-                                }
-                                .padding(vertical = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            // A glass foreground holds the finished icon in its own shape on the
-                            // central 72 of 108 dp: scaled 1.5× it fills the tile as designed.
-                            // Only the default goes through an adaptive mask.
-                            val preview = option.previewRes
-                            if (preview == null) {
-                                AndroidView(
-                                    factory = { ctx ->
-                                        android.widget.ImageView(ctx).apply { setImageResource(option.iconRes) }
-                                    },
-                                    modifier = Modifier
-                                        .size(68.dp)
-                                        .clip(RoundedCornerShape(22.dp)),
-                                )
-                            } else {
-                                Image(
-                                    painter = painterResource(preview),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier
-                                        .size(68.dp)
-                                        .scale(1.5f),
-                                )
-                            }
-                            Text(
-                                text = stringResource(option.labelRes),
-                                textAlign = TextAlign.Center,
-                                maxLines = 2,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (selected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                modifier = Modifier.padding(top = 6.dp),
-                            )
-                        }
+            if (section == SettingsCategory.MISCELLANEOUS || searching) {
+                val sourceTitle = stringResource(R.string.source)
+                val sourceSubtitle = stringResource(R.string.sources_subtitle)
+                row(sourceTitle, sourceSubtitle, "addon", "lossless") {
+                    SettingsRow(
+                        icon = SfIcons.Extension,
+                        title = sourceTitle,
+                        subtitle = sourceSubtitle,
+                        onClick = onSources,
+                    )
+                }
+                val directSourceTitle = stringResource(R.string.direct_source_stream)
+                row(directSourceTitle, "addon", "direct", "prefetch", "read-ahead", divided = false) {
+                    SettingsSubRow(
+                        title = directSourceTitle,
+                        checked = directSourceStream && !party.inParty,
+                        onCheckedChange = AppSettings::setDirectSourceStream,
+                        subtitle = stringResource(R.string.direct_source_stream_in_party).takeIf { party.inParty },
+                        enabled = !party.inParty,
+                    )
+                }
+                val scrobblingTitle = stringResource(R.string.scrobbling)
+                row(scrobblingTitle, "integrations", "scrobbling", "last.fm", "listenbrainz") {
+                    SettingsRow(
+                        icon = SfIcons.History,
+                        title = scrobblingTitle,
+                        subtitle = "Last.fm · ListenBrainz",
+                        onClick = onAccountScrobbling,
+                    )
+                }
+                val listenTogetherTitle = stringResource(R.string.listen_together)
+                row(listenTogetherTitle, "jam", "party", "sync", "friends") {
+                    SettingsRow(
+                        icon = SfIcons.Groups,
+                        title = listenTogetherTitle,
+                        subtitle = party.code?.let {
+                            stringResource(R.string.listen_together_in_party, it)
+                        } ?: stringResource(R.string.listen_together_subtitle),
+                        badge = party.members.size.takeIf { party.inParty && it > 1 }?.toString(),
+                        onClick = onListenTogether,
+                    )
+                }
+            }
+            if (section == SettingsCategory.MISCELLANEOUS) {
+                listOf(
+                    SettingsCategory.CONTENT_PREFERENCES,
+                    SettingsCategory.PERFORMANCE,
+                    SettingsCategory.STORAGE,
+                    SettingsCategory.YOUR_DATA,
+                ).forEach { subCategory ->
+                    val subTitle = stringResource(subCategory.title)
+                    row(subTitle) {
+                        SettingsRow(
+                            icon = subCategory.icon,
+                            title = subTitle,
+                            onClick = { onOpenSection(subCategory) },
+                        )
+                    }
+                }
+                if (watchAvailable) {
+                    row(stringResource(R.string.wear_os_section), "watch", "wear os") {
+                        WearOsSettingsRow(onClick = onWearOs)
                     }
                 }
             }
@@ -2026,7 +1944,7 @@ fun SettingsScreen(
         // the whole list, so it goes when the list is narrowed to a few rows.
         if (section == null && searchQuery.isBlank()) {
             Text(
-                text = "ISAI Sambavam\n\nCustomized by Niranjan V\n\nMade with ❤️",
+                text = "CasCade\n\nCustomized by Niranjan V\n\nMade with ❤️",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -3138,32 +3056,32 @@ internal fun SegmentedControl(
  * they stay on the main page, where they always were.
  */
 enum class SettingsCategory(@param:StringRes val title: Int) {
+    MUSIC_MOMENTS(R.string.music_moments),
+    APPEARANCE(R.string.appearance),
     DOWNLOADS(R.string.downloads),
     PLAYBACK(R.string.playback),
-    CONTENT_PREFERENCES(R.string.content_preferences),
-    APPEARANCE(R.string.appearance),
-    MUSIC_MOMENTS(R.string.music_moments),
-    PERFORMANCE(R.string.performance),
     LOCAL_MUSIC(R.string.local_music),
+    LANGUAGE(R.string.app_language),
+    MISCELLANEOUS(R.string.miscellaneous),
+    CONTENT_PREFERENCES(R.string.content_preferences),
+    PERFORMANCE(R.string.performance),
     STORAGE(R.string.storage),
     YOUR_DATA(R.string.your_data),
-    MISCELLANEOUS(R.string.miscellaneous),
-    LANGUAGE(R.string.language),
     ;
 
     val icon: ImageVector
         get() = when (this) {
+            MUSIC_MOMENTS -> Icons.Rounded.Notifications
+            APPEARANCE -> SfIcons.Appearance
             DOWNLOADS -> SfIcons.Download
             PLAYBACK -> SfIcons.PlayCircle
-            CONTENT_PREFERENCES -> SfIcons.Video
-            APPEARANCE -> SfIcons.Appearance
-            MUSIC_MOMENTS -> Icons.Rounded.Notifications
-            PERFORMANCE -> SfIcons.Performance
             LOCAL_MUSIC -> SfIcons.LibraryMusic
+            LANGUAGE -> SfIcons.Language
+            MISCELLANEOUS -> SfIcons.Miscellaneous
+            CONTENT_PREFERENCES -> SfIcons.Video
+            PERFORMANCE -> SfIcons.Performance
             STORAGE -> SfIcons.Storage
             YOUR_DATA -> SfIcons.YourData
-            MISCELLANEOUS -> SfIcons.Miscellaneous
-            LANGUAGE -> SfIcons.Language
         }
 }
 
@@ -3179,16 +3097,34 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     SPLASH_MODE(R.string.startup_splash),
 }
 
-/** The main page's list of categories: a glyph and a name each, and a chevron into it. */
+/** The main page's list of categories: 7..13 in exact requested order. */
 @Composable
-private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
+private fun SettingsCategoryList(
+    appLanguageSubtitle: String,
+    onOpen: (SettingsCategory) -> Unit,
+    onAppLanguage: () -> Unit,
+) {
+    val primaryCategories = remember {
+        listOf(
+            SettingsCategory.MUSIC_MOMENTS,
+            SettingsCategory.APPEARANCE,
+            SettingsCategory.DOWNLOADS,
+            SettingsCategory.PLAYBACK,
+            SettingsCategory.LOCAL_MUSIC,
+            SettingsCategory.LANGUAGE,
+            SettingsCategory.MISCELLANEOUS,
+        )
+    }
     SettingsGroup {
-        SettingsCategory.entries.forEachIndexed { index, category ->
+        primaryCategories.forEachIndexed { index, category ->
             if (index > 0) RowDivider()
             SettingsRow(
                 icon = category.icon,
                 title = stringResource(category.title),
-                onClick = { onOpen(category) },
+                subtitle = if (category == SettingsCategory.LANGUAGE) appLanguageSubtitle else null,
+                onClick = {
+                    if (category == SettingsCategory.LANGUAGE) onAppLanguage() else onOpen(category)
+                },
             )
         }
     }

@@ -97,13 +97,30 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import com.isaisambavam.app.R
+import com.isaisambavam.app.data.YtMusicRepository
+import com.isaisambavam.app.data.model.SearchFilter
+import com.isaisambavam.app.data.model.SearchResult
 import com.isaisambavam.app.data.personal.MusicLanguage
 import com.isaisambavam.app.data.personal.PersonalProfileStore
 import com.isaisambavam.app.data.personal.RecommendationLanguageMode
+import com.isaisambavam.app.data.personal.SelectedArtist
 import com.isaisambavam.app.ui.icons.SfIcons
+import com.isaisambavam.app.ui.splash.CasCadeWaveformLogo
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -145,24 +162,32 @@ fun OnboardingScreen(
     onDismiss: (() -> Unit)? = null,
     onNameChosen: ((String) -> Unit)? = null,
     active: Boolean = true,
+    initialStage: Int? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val reducedMotion = remember(context) { isReducedMotion(context) }
     val savedProfile by PersonalProfileStore.state.collectAsStateWithLifecycle()
 
-    var stage by rememberSaveable { mutableIntStateOf(savedProfile.draftStage.coerceIn(0, 3)) }
-    var nameInput by rememberSaveable {
+    var stage by rememberSaveable(savedProfile.onboardingResetEpoch, initialStage) {
+        mutableIntStateOf((initialStage ?: savedProfile.draftStage).coerceIn(0, 3))
+    }
+    var nameInput by rememberSaveable(savedProfile.onboardingResetEpoch) {
         mutableStateOf(savedProfile.draftName.ifBlank { savedProfile.displayName })
     }
-    var ageInput by rememberSaveable {
+    var ageInput by rememberSaveable(savedProfile.onboardingResetEpoch) {
         mutableStateOf(savedProfile.draftAgeText.ifBlank { savedProfile.age?.toString().orEmpty() })
     }
-    var selectedLanguages by remember {
+    var selectedLanguages by remember(savedProfile.onboardingResetEpoch) {
         mutableStateOf(
             savedProfile.draftLanguages.ifEmpty {
                 savedProfile.preferredLanguages.ifEmpty { MusicLanguage.defaultSuggested }
             },
+        )
+    }
+    var selectedArtists by remember(savedProfile.onboardingResetEpoch) {
+        mutableStateOf(
+            savedProfile.draftArtists.ifEmpty { savedProfile.selectedArtists },
         )
     }
     var allLanguagesMode by rememberSaveable {
@@ -170,12 +195,13 @@ fun OnboardingScreen(
     }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(stage, nameInput, ageInput, selectedLanguages) {
+    LaunchedEffect(stage, nameInput, ageInput, selectedLanguages, selectedArtists) {
         PersonalProfileStore.saveOnboardingDraft(
             stage = stage,
             name = nameInput,
             ageText = ageInput,
             languages = selectedLanguages,
+            artists = selectedArtists,
         )
     }
 
@@ -187,19 +213,21 @@ fun OnboardingScreen(
         }
     }
 
-    val saveAndComplete = {
+    val saveAndComplete: (List<SelectedArtist>) -> Unit = { finalArtists ->
         val trimmedName = nameInput.trim()
         val parsedAge = ageInput.toIntOrNull()?.takeIf { it in 5..120 }
+        val langs = if (selectedLanguages.isEmpty()) MusicLanguage.defaultSuggested else selectedLanguages
         val mode = when {
             allLanguagesMode || selectedLanguages.isEmpty() -> RecommendationLanguageMode.ALL
+            langs.size == 1 && MusicLanguage.TAMIL in langs -> RecommendationLanguageMode.SELECTED_ONLY
             else -> RecommendationLanguageMode.PREFERRED
         }
-        val langs = if (selectedLanguages.isEmpty()) MusicLanguage.defaultSuggested else selectedLanguages
         PersonalProfileStore.completeOnboarding(
             name = trimmedName,
             age = parsedAge,
             languages = langs,
             mode = mode,
+            artists = finalArtists,
         )
         if (trimmedName.isNotEmpty()) {
             onNameChosen?.invoke(trimmedName)
@@ -270,55 +298,59 @@ fun OnboardingScreen(
                     label = "onboarding_stage",
                 ) { currentStage ->
                     when (currentStage) {
-                        0 -> StageOneNameReveal(
+                        0 -> StageZeroWelcome(
+                            active = active,
+                            reducedMotion = reducedMotion,
+                            onGetStarted = { stage = 1 },
+                        )
+
+                        1 -> StageOneNameReveal(
                             name = nameInput,
                             active = active,
                             reducedMotion = reducedMotion,
                             onNameChange = { nameInput = it.take(40) },
                             onContinue = {
                                 scope.launch {
-                                    stage = 1
+                                    stage = 2
                                 }
                             },
                         )
 
-                        1 -> StageTwoAgeReveal(
+                        2 -> StageTwoAgeReveal(
                             displayName = nameInput.trim(),
                             ageText = ageInput,
                             reducedMotion = reducedMotion,
                             onAgeChange = { raw ->
                                 ageInput = raw.filter(Char::isDigit).take(3)
                             },
-                            onContinue = { stage = 2 },
+                            onContinue = { stage = 3 },
                             onSkipAge = {
                                 ageInput = ""
                                 PersonalProfileStore.removeAge()
-                                stage = 2
+                                stage = 3
                             },
                         )
 
-                        2 -> StageThreeLanguageSelection(
-                            selectedLanguages = selectedLanguages,
-                            allLanguagesMode = allLanguagesMode,
+                        else -> StageThreeArtistSelection(
+                            selectedArtists = selectedArtists,
                             reducedMotion = reducedMotion,
-                            onToggleLanguage = { lang ->
-                                allLanguagesMode = false
-                                selectedLanguages = if (lang in selectedLanguages) {
-                                    selectedLanguages - lang
+                            onToggleArtist = { artist ->
+                                val exists = selectedArtists.any {
+                                    it.id.equals(artist.id, ignoreCase = true) ||
+                                        it.name.equals(artist.name, ignoreCase = true)
+                                }
+                                selectedArtists = if (exists) {
+                                    selectedArtists.filterNot {
+                                        it.id.equals(artist.id, ignoreCase = true) ||
+                                            it.name.equals(artist.name, ignoreCase = true)
+                                    }
                                 } else {
-                                    selectedLanguages + lang
+                                    selectedArtists + artist
                                 }
                             },
-                            onToggleAllLanguages = {
-                                allLanguagesMode = !allLanguagesMode
-                            },
-                            onContinue = { stage = 3 },
-                        )
-
-                        else -> StageFourWelcome(
-                            displayName = nameInput.trim(),
-                            reducedMotion = reducedMotion,
-                            onFinish = saveAndComplete,
+                            onSkipForNow = { saveAndComplete(emptyList()) },
+                            onContinue = { saveAndComplete(selectedArtists) },
+                            onUpgradeSelected = { upgraded -> selectedArtists = upgraded },
                         )
                     }
                 }
@@ -434,6 +466,119 @@ private fun OnboardingRadialBackdrop(
             center = bottomRightCenter,
             radius = radius,
         )
+    }
+}
+
+@Composable
+private fun StageZeroWelcome(
+    active: Boolean,
+    reducedMotion: Boolean,
+    onGetStarted: () -> Unit,
+) {
+    val logoAlpha = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    val logoScale = remember { Animatable(if (reducedMotion) 1f else 0.72f) }
+    val bodyAlpha = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    val infiniteTransition = rememberInfiniteTransition(label = "welcome_wave")
+    val wavePhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(1800, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "welcome_wave_phase",
+    )
+
+    LaunchedEffect(active, reducedMotion) {
+        if (!active) return@LaunchedEffect
+        if (!reducedMotion) {
+            launch { logoAlpha.animateTo(1f, tween(480, easing = FastOutSlowInEasing)) }
+            launch {
+                logoScale.animateTo(
+                    1f,
+                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+                )
+            }
+            delay(220)
+            bodyAlpha.animateTo(1f, tween(460, easing = FastOutSlowInEasing))
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 28.dp, vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Spacer(Modifier.weight(1f))
+
+        CasCadeWaveformLogo(
+            fontSize = 54.sp,
+            waveAmplitudeScale = {
+                if (reducedMotion) 1f else 0.88f + 0.12f * sin(wavePhase)
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    alpha = logoAlpha.value
+                    scaleX = logoScale.value
+                    scaleY = logoScale.value
+                },
+        )
+
+        Spacer(Modifier.height(26.dp))
+
+        // Animated music equalizer bars
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .height(44.dp)
+                .graphicsLayer { alpha = bodyAlpha.value },
+        ) {
+            ObWaveformHeights.forEachIndexed { index, baseDp ->
+                val amp = if (reducedMotion) 0.85f else {
+                    0.45f + 0.55f * kotlin.math.abs(sin(wavePhase + index * 0.65f))
+                }
+                Box(
+                    modifier = Modifier
+                        .width(5.dp)
+                        .height((baseDp * 0.72f * amp).dp)
+                        .clip(CircleShape)
+                        .background(Brush.verticalGradient(listOf(ObOrange, ObRed))),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
+
+        Text(
+            text = "Music feels better when it's yours.",
+            fontFamily = ObDisplayFont,
+            fontWeight = FontWeight.W700,
+            fontSize = 21.sp,
+            lineHeight = 28.sp,
+            color = ObInkPrimary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.graphicsLayer {
+                alpha = bodyAlpha.value
+                translationY = (1f - bodyAlpha.value) * 20f
+            },
+        )
+
+        Spacer(Modifier.weight(1f))
+
+        GradientPrimaryButton(
+            text = "Get Started",
+            enabled = true,
+            onClick = onGetStarted,
+            modifier = Modifier.graphicsLayer {
+                alpha = bodyAlpha.value
+            },
+        )
+
+        Spacer(Modifier.height(14.dp))
     }
 }
 
@@ -623,7 +768,32 @@ private fun StageOneNameReveal(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(14.dp))
+
+                AnimatedVisibility(
+                    visible = name.trim().isNotEmpty(),
+                    enter = fadeIn(tween(260)) + scaleIn(tween(260), initialScale = 0.92f),
+                    exit = fadeOut(tween(180)),
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = ObOrange.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, ObOrange.copy(alpha = 0.35f)),
+                    ) {
+                        Text(
+                            text = "Nice to meet you, ${name.trim()}!",
+                            fontFamily = ObDisplayFont,
+                            fontWeight = FontWeight.W700,
+                            fontSize = 15.sp,
+                            color = ObRed,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(20.dp))
 
                 GradientPrimaryButton(
                     text = "Continue",
@@ -829,7 +999,7 @@ private fun StageTwoAgeReveal(
 
             Spacer(Modifier.height(16.dp))
             Text(
-                text = "Optional: used strictly on this device for your ISAI Wrapped Music Age comparison.",
+                text = "Optional: used strictly on this device for your CasCade Wrapped Music Age comparison.",
                 fontFamily = ObDisplayFont,
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
@@ -838,11 +1008,21 @@ private fun StageTwoAgeReveal(
                 modifier = Modifier.padding(horizontal = 12.dp),
             )
 
+            var ageContinuing by remember { mutableStateOf(false) }
+            val ageContinueScope = rememberCoroutineScope()
             Spacer(Modifier.height(22.dp))
             GradientPrimaryButton(
                 text = "Continue",
                 enabled = ageText.isBlank() || parsedAge != null,
-                onClick = onContinue,
+                onClick = {
+                    if (!ageContinuing) {
+                        ageContinuing = true
+                        ageContinueScope.launch {
+                            if (!reducedMotion && parsedAge != null) delay(160)
+                            onContinue()
+                        }
+                    }
+                },
             )
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = onSkipAge) {
@@ -1224,7 +1404,7 @@ private fun StageFourWelcome(
             Spacer(Modifier.height(10.dp))
 
             Text(
-                text = "LET'S SAMBAVAM!",
+                text = "LET'S CASCADE!",
                 fontFamily = ObDisplayFont,
                 fontWeight = FontWeight.W900,
                 fontSize = 22.sp,
@@ -1243,7 +1423,7 @@ private fun StageFourWelcome(
             Spacer(Modifier.height(28.dp))
 
             Text(
-                text = "ISAI Sambavam",
+                text = "CasCade",
                 fontFamily = ObDisplayFont,
                 fontWeight = FontWeight.W800,
                 fontSize = 14.sp,
@@ -1257,6 +1437,382 @@ private fun StageFourWelcome(
                 color = Color(0xFFAC311C),
             )
         }
+    }
+}
+
+private val INITIAL_POPULAR_ARTISTS = listOf(
+    "Anirudh Ravichander",
+    "A.R. Rahman",
+    "Santhosh Narayanan",
+    "Yuvan Shankar Raja",
+    "Harris Jayaraj",
+    "Ilaiyaraaja",
+    "G.V. Prakash Kumar",
+    "Hiphop Tamizha",
+    "D. Imman",
+    "Sean Roldan",
+    "Sid Sriram",
+    "Vijay Antony",
+    "Deva",
+    "Vidyasagar",
+)
+
+private fun artistSlug(name: String): String =
+    "seed:" + name.trim().lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+
+@Composable
+fun StageThreeArtistSelection(
+    selectedArtists: List<SelectedArtist>,
+    reducedMotion: Boolean,
+    onToggleArtist: (SelectedArtist) -> Unit,
+    onSkipForNow: () -> Unit,
+    onContinue: () -> Unit,
+    skipLabel: String = "Skip for now",
+    continueLabel: String? = null,
+    onUpgradeSelected: ((List<SelectedArtist>) -> Unit)? = null,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var catalogArtists by remember {
+        mutableStateOf(
+            INITIAL_POPULAR_ARTISTS.map { name ->
+                SelectedArtist(id = artistSlug(name), name = name)
+            },
+        )
+    }
+    var searchResults by remember { mutableStateOf<List<SelectedArtist>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+
+    // Enrich initial 14 artists with real browseIds & circular images + load additional catalog artists
+    LaunchedEffect(Unit) {
+        val sem = Semaphore(4)
+        val enriched = INITIAL_POPULAR_ARTISTS.map { artistName ->
+            async {
+                sem.withPermit {
+                    val match = runCatching {
+                        YtMusicRepository.search(artistName, SearchFilter.ARTISTS)
+                            .getOrNull()
+                            .orEmpty()
+                            .filterIsInstance<SearchResult.Browse>()
+                            .firstOrNull()
+                    }.getOrNull()
+                    if (match != null) {
+                        SelectedArtist(
+                            id = match.item.browseId,
+                            name = artistName,
+                            browseId = match.item.browseId,
+                            thumbnailUrl = match.item.thumbnailUrl,
+                        )
+                    } else {
+                        SelectedArtist(id = artistSlug(artistName), name = artistName)
+                    }
+                }
+            }
+        }.awaitAll()
+
+        val extra = runCatching {
+            YtMusicRepository.search("popular tamil indian music artists", SearchFilter.ARTISTS)
+                .getOrNull()
+                .orEmpty()
+                .filterIsInstance<SearchResult.Browse>()
+                .map { res ->
+                    SelectedArtist(
+                        id = res.item.browseId,
+                        name = res.item.title,
+                        browseId = res.item.browseId,
+                        thumbnailUrl = res.item.thumbnailUrl,
+                    )
+                }
+        }.getOrDefault(emptyList())
+
+        val merged = (enriched + extra).distinctBy { it.name.trim().lowercase() }
+        catalogArtists = merged
+        onUpgradeSelected?.let { upgrade ->
+            val byName = merged.associateBy { it.name.trim().lowercase() }
+            var changed = false
+            val upgraded = selectedArtists.map { existing ->
+                val match = byName[existing.name.trim().lowercase()]
+                if (match != null && (existing.browseId != match.browseId || existing.thumbnailUrl != match.thumbnailUrl)) {
+                    changed = true
+                    existing.copy(
+                        id = match.id,
+                        browseId = match.browseId ?: existing.browseId,
+                        thumbnailUrl = match.thumbnailUrl ?: existing.thumbnailUrl,
+                    )
+                } else {
+                    existing
+                }
+            }
+            if (changed) upgrade(upgraded)
+        }
+    }
+
+    // Live catalog artist search with debounce
+    LaunchedEffect(query) {
+        val trimmed = query.trim()
+        if (trimmed.length < 2) {
+            searchResults = emptyList()
+            searching = false
+            return@LaunchedEffect
+        }
+        searching = true
+        delay(350)
+        val remote = runCatching {
+            YtMusicRepository.search(trimmed, SearchFilter.ARTISTS)
+                .getOrNull()
+                .orEmpty()
+                .filterIsInstance<SearchResult.Browse>()
+                .map { res ->
+                    SelectedArtist(
+                        id = res.item.browseId,
+                        name = res.item.title,
+                        browseId = res.item.browseId,
+                        thumbnailUrl = res.item.thumbnailUrl,
+                    )
+                }
+        }.getOrDefault(emptyList())
+        searchResults = remote
+        searching = false
+    }
+
+    val displayedArtists = remember(query, catalogArtists, searchResults, selectedArtists) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) {
+            (catalogArtists + selectedArtists).distinctBy { it.name.trim().lowercase() }
+        } else {
+            val localMatches = catalogArtists.filter {
+                it.name.contains(trimmed, ignoreCase = true)
+            }
+            (localMatches + searchResults).distinctBy { it.name.trim().lowercase() }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = "Choose the artists you love.",
+            fontFamily = ObDisplayFont,
+            fontWeight = FontWeight.W900,
+            fontSize = 27.sp,
+            lineHeight = 32.sp,
+            style = TextStyle(brush = Brush.linearGradient(listOf(ObRed, ObOrange))),
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "We'll make your music experience personal.",
+            fontFamily = ObDisplayFont,
+            fontWeight = FontWeight.W500,
+            fontSize = 15.sp,
+            color = ObInkSecondary,
+        )
+
+        Spacer(Modifier.height(14.dp))
+
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it.take(50) },
+            singleLine = true,
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = "Search artists",
+                    tint = ObInkSecondary,
+                )
+            },
+            trailingIcon = {
+                if (searching) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = ObOrange,
+                    )
+                } else if (query.isNotEmpty()) {
+                    IconButton(onClick = { query = "" }) {
+                        Icon(
+                            imageVector = SfIcons.Close,
+                            contentDescription = "Clear",
+                            tint = ObInkSecondary,
+                        )
+                    }
+                }
+            },
+            placeholder = {
+                Text(
+                    text = "Search artists",
+                    fontFamily = ObDisplayFont,
+                    color = ObInkSecondary.copy(alpha = 0.6f),
+                )
+            },
+            textStyle = TextStyle(
+                fontFamily = ObDisplayFont,
+                fontWeight = FontWeight.W600,
+                fontSize = 15.sp,
+                color = ObInkPrimary,
+            ),
+            shape = RoundedCornerShape(20.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = ObOrange,
+                unfocusedBorderColor = ObOrange.copy(alpha = 0.30f),
+                focusedContainerColor = Color.White.copy(alpha = 0.94f),
+                unfocusedContainerColor = Color.White.copy(alpha = 0.85f),
+                cursorColor = ObRed,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 96.dp),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            items(displayedArtists, key = { it.name.lowercase() }) { artist ->
+                val selected = selectedArtists.any {
+                    it.id.equals(artist.id, ignoreCase = true) ||
+                        it.name.equals(artist.name, ignoreCase = true)
+                }
+                ArtistCircleChoiceItem(
+                    artist = artist,
+                    selected = selected,
+                    reducedMotion = reducedMotion,
+                    onClick = { onToggleArtist(artist) },
+                )
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(
+                onClick = onSkipForNow,
+                modifier = Modifier.weight(0.42f).height(52.dp),
+            ) {
+                Text(
+                    text = skipLabel,
+                    fontFamily = ObDisplayFont,
+                    fontWeight = FontWeight.W700,
+                    fontSize = 15.sp,
+                    color = ObInkSecondary,
+                )
+            }
+            GradientPrimaryButton(
+                text = continueLabel ?: if (selectedArtists.isEmpty()) "Continue" else "Continue (${selectedArtists.size})",
+                enabled = true,
+                onClick = onContinue,
+                modifier = Modifier.weight(0.58f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ArtistCircleChoiceItem(
+    artist: SelectedArtist,
+    selected: Boolean,
+    reducedMotion: Boolean,
+    onClick: () -> Unit,
+) {
+    val scale by animateFloatAsState(
+        targetValue = if (selected && !reducedMotion) 1.04f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "artist_scale",
+    )
+    val initials = remember(artist.name) {
+        artist.name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+            .take(2).joinToString("") { it.first().uppercase() }
+    }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+    ) {
+        Box(
+            modifier = Modifier.size(84.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(80.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFFFFD8C2), Color(0xFFFFA87A)),
+                        ),
+                    )
+                    .border(
+                        width = if (selected) 3.dp else 1.dp,
+                        color = if (selected) ObRed else Color.White.copy(alpha = 0.85f),
+                        shape = CircleShape,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = initials,
+                    fontFamily = ObDisplayFont,
+                    fontWeight = FontWeight.W800,
+                    fontSize = 22.sp,
+                    color = Color(0xFF5D2512),
+                )
+                if (!artist.thumbnailUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = artist.thumbnailUrl,
+                        contentDescription = artist.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().clip(CircleShape),
+                    )
+                }
+            }
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(ObRed, ObOrange)))
+                        .border(2.dp, Color.White, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = SfIcons.Check,
+                        contentDescription = "Selected",
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = artist.name,
+            fontFamily = ObDisplayFont,
+            fontWeight = if (selected) FontWeight.W800 else FontWeight.W600,
+            fontSize = 12.5.sp,
+            lineHeight = 15.sp,
+            color = if (selected) ObRed else ObInkPrimary,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

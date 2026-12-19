@@ -170,10 +170,8 @@ class ISAISambavamApplication : Application(), SingletonImageLoader.Factory, Con
         ListenTogether.init(this)
         SearchHistory.init(this)
         com.isaisambavam.app.data.personal.PersonalProfileStore.init(this)
-        com.isaisambavam.app.data.personal.PersonalProfileStore.syncLegacyOnboardingState(
-            AppSettings.onboardingComplete.value,
-        )
         com.isaisambavam.app.data.personal.TrackMetadataEnricher.init(this)
+        com.isaisambavam.app.data.personal.WrappedAnalytics.init(this)
         com.isaisambavam.app.notifications.MusicMomentsPreferences.init(this)
         thread(name = "startup-work") {
             com.isaisambavam.app.notifications.MusicMomentsScheduler.sync(this, replaceExisting = false)

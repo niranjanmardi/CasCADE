@@ -66,6 +66,7 @@ object TopPicks {
         val artists: List<ArtistRef> = emptyList(),
         val songs: List<Song> = emptyList(),
         val genres: List<String> = emptyList(),
+        val preferredArtistCount: Int = 0,
     )
 
     suspend fun build(
@@ -77,7 +78,13 @@ object TopPicks {
         val mixesAsync = async { findMixes(homeShelves) }
 
         val history = historyAsync.await()
-        val ranked = weightedSample(rankArtists(history, local.artists).take(ARTIST_POOL), ARTISTS)
+        val rankedAll = rankArtists(history, local)
+        val explicitLead = rankedAll.take(local.preferredArtistCount.coerceAtMost(ARTISTS))
+        val remainingCount = (ARTISTS - explicitLead.size).coerceAtLeast(0)
+        val ranked = explicitLead + weightedSample(
+            rankedAll.drop(explicitLead.size).take(ARTIST_POOL),
+            remainingCount,
+        )
         val pages = ranked.map { artist ->
             async { YtMusicRepository.artistLanding(artist.browseId!!).getOrNull() }
         }.awaitAll()
@@ -363,7 +370,8 @@ object TopPicks {
      * share by position. Only artists with a channel id take part — a card
      * needs the page, and a bare name would need a search to find one.
      */
-    private fun rankArtists(history: List<Song>, local: List<ArtistRef>): List<ArtistRef> {
+    private fun rankArtists(history: List<Song>, localTaste: LocalTaste): List<ArtistRef> {
+        val local = localTaste.artists
         val scores = LinkedHashMap<String, Pair<String, Double>>()
         fun credit(id: String?, name: String, weight: Double) {
             if (id == null || !id.startsWith("UC") || name.isBlank()) return
@@ -371,14 +379,19 @@ object TopPicks {
             val (_, score) = scores[id] ?: (name to 0.0)
             scores[id] = name to score + weight
         }
+        local.forEachIndexed { index, artist ->
+            val bonus = if (index < localTaste.preferredArtistCount) {
+                100.0 + (localTaste.preferredArtistCount - index).toDouble() * 5.0
+            } else {
+                (local.size - index).toDouble() * 0.5
+            }
+            credit(artist.browseId, artist.name, bonus)
+        }
         history.forEachIndexed { index, song ->
             val recency = 1.0 - index.toDouble() / history.size.coerceAtLeast(1)
             val lead = song.artists.firstOrNull { it.browseId != null }
             if (lead != null) credit(lead.browseId, lead.name, 1.0 + recency * 0.5)
             else credit(song.artistId, song.artist, 1.0 + recency * 0.5)
-        }
-        local.forEachIndexed { index, artist ->
-            credit(artist.browseId, artist.name, (local.size - index).toDouble() * 0.5)
         }
         return scores.entries
             .sortedByDescending { it.value.second }

@@ -41,8 +41,8 @@ buildscript {
  * No "v" in the name — the in-app updater reads it as a number; the "v" is the
  * release tag's alone.
  */
-extra["isaisambavamVersionCode"] = 48
-extra["isaisambavamVersionName"] = "1.3.0"
+extra["isaisambavamVersionCode"] = 54
+extra["isaisambavamVersionName"] = "1.5.0"
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",

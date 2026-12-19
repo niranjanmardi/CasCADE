@@ -1,12 +1,16 @@
 package com.isaisambavam.app.data.personal
 
+import android.content.Context
 import com.isaisambavam.app.data.stats.ListeningStats
 import com.isaisambavam.app.data.stats.RankedEntry
 import com.isaisambavam.app.data.stats.RankedSong
 import com.isaisambavam.app.data.stats.ReplayPeriod
 import com.isaisambavam.app.data.stats.ReplaySummary
 import com.isaisambavam.app.data.stats.TrackEntry
+import org.json.JSONObject
+import java.io.File
 import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -90,6 +94,102 @@ data class WrappedReport(
  */
 object WrappedAnalytics {
 
+    private data class PersistedAgeSnapshot(
+        val fingerprint: String,
+        val eligible: Boolean,
+        val musicAge: Int?,
+        val averageSongAge: Double?,
+        val weightedReleaseYear: Double?,
+        val qualifiedTracksWithYear: Int,
+        val totalQualifiedTracks: Int,
+        val coverageFraction: Float,
+        val eraTitle: String?,
+        val eraMessage: String?,
+    )
+
+    private var snapshotFile: File? = null
+    private val snapshotCache = ConcurrentHashMap<String, PersistedAgeSnapshot>()
+
+    @Synchronized
+    fun init(context: Context) {
+        snapshotFile = File(context.applicationContext.filesDir, "cascade_wrapped_snapshots.json")
+        loadSnapshotsFromDisk()
+    }
+
+    @Synchronized
+    fun clearPersistedSnapshots() {
+        snapshotCache.clear()
+        runCatching { snapshotFile?.delete() }
+    }
+
+    fun cachedMusicAge(
+        period: WrappedPeriod = WrappedPeriod.YEARLY,
+        date: LocalDate = LocalDate.now(),
+    ): Int? =
+        snapshotCache[periodStorageKey(period, date)]?.takeIf { it.eligible }?.musicAge
+            ?: snapshotCache[periodStorageKey(WrappedPeriod.ALL_TIME, date)]?.takeIf { it.eligible }?.musicAge
+
+    private fun periodStorageKey(period: WrappedPeriod, date: LocalDate): String = when (period) {
+        WrappedPeriod.MONTHLY -> "${period.name}:${date.year}-${date.monthValue}"
+        WrappedPeriod.YEARLY -> "${period.name}:${date.year}"
+        WrappedPeriod.ALL_TIME -> "${period.name}:all"
+    }
+
+    private fun historyFingerprint(summary: ReplaySummary, profile: PersonalProfileState): String =
+        "${summary.totalPlays}:${summary.totalMs}:${summary.distinctSongs}:${profile.age ?: -1}"
+
+    @Synchronized
+    private fun loadSnapshotsFromDisk() {
+        val file = snapshotFile ?: return
+        if (!file.isFile) return
+        runCatching {
+            val root = JSONObject(file.readText())
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val obj = root.optJSONObject(k) ?: continue
+                snapshotCache[k] = PersistedAgeSnapshot(
+                    fingerprint = obj.optString("fingerprint", ""),
+                    eligible = obj.optBoolean("eligible", false),
+                    musicAge = obj.optInt("musicAge", -1).takeIf { it > 0 && !obj.isNull("musicAge") },
+                    averageSongAge = obj.optDouble("averageSongAge", Double.NaN).takeIf { !it.isNaN() && !obj.isNull("averageSongAge") },
+                    weightedReleaseYear = obj.optDouble("weightedReleaseYear", Double.NaN).takeIf { !it.isNaN() && !obj.isNull("weightedReleaseYear") },
+                    qualifiedTracksWithYear = obj.optInt("qualifiedTracksWithYear", 0),
+                    totalQualifiedTracks = obj.optInt("totalQualifiedTracks", 0),
+                    coverageFraction = obj.optDouble("coverageFraction", 0.0).toFloat(),
+                    eraTitle = obj.optString("eraTitle", "").takeIf { it.isNotBlank() && !obj.isNull("eraTitle") },
+                    eraMessage = obj.optString("eraMessage", "").takeIf { it.isNotBlank() && !obj.isNull("eraMessage") },
+                )
+            }
+        }
+    }
+
+    @Synchronized
+    private fun saveSnapshotsToDisk() {
+        val file = snapshotFile ?: return
+        runCatching {
+            val root = JSONObject()
+            snapshotCache.forEach { (k, snap) ->
+                root.put(
+                    k,
+                    JSONObject().apply {
+                        put("fingerprint", snap.fingerprint)
+                        put("eligible", snap.eligible)
+                        put("musicAge", snap.musicAge ?: JSONObject.NULL)
+                        put("averageSongAge", snap.averageSongAge ?: JSONObject.NULL)
+                        put("weightedReleaseYear", snap.weightedReleaseYear ?: JSONObject.NULL)
+                        put("qualifiedTracksWithYear", snap.qualifiedTracksWithYear)
+                        put("totalQualifiedTracks", snap.totalQualifiedTracks)
+                        put("coverageFraction", snap.coverageFraction.toDouble())
+                        put("eraTitle", snap.eraTitle ?: JSONObject.NULL)
+                        put("eraMessage", snap.eraMessage ?: JSONObject.NULL)
+                    },
+                )
+            }
+            file.writeText(root.toString())
+        }
+    }
+
     private val COMPILATION_OR_REMASTER_MARKERS = listOf(
         "remaster", "remastered", "greatest hits", "best of", "anthology",
         "compilation", "collection", "jukebox", "superhits", "mega hits",
@@ -116,17 +216,104 @@ object WrappedAnalytics {
         period: WrappedPeriod,
         profile: PersonalProfileState,
         currentDate: LocalDate = LocalDate.now(),
+        enrichMissingMetadata: Boolean = false,
     ): WrappedReport {
+        var rawTracks: List<TrackEntry> = ListeningStats.trackEntriesForPeriod(period.replayPeriod)
+        val summaryBefore = ListeningStats.summary(period.replayPeriod)
+        val storageKey = periodStorageKey(period, currentDate)
+        val fingerprint = historyFingerprint(summaryBefore, profile)
+        val cachedSnap = snapshotCache[storageKey]?.takeIf { it.fingerprint == fingerprint }
+
+        if (cachedSnap == null && enrichMissingMetadata && rawTracks.isNotEmpty()) {
+            val updated = TrackMetadataEnricher.enrichHistoryEntries(rawTracks)
+            if (updated > 0) {
+                rawTracks = ListeningStats.trackEntriesForPeriod(period.replayPeriod)
+            }
+        }
         val summary: ReplaySummary = ListeningStats.summary(period.replayPeriod)
-        val rawTracks: List<TrackEntry> = ListeningStats.trackEntriesForPeriod(period.replayPeriod)
-        return computeFromInputs(
+        val computed = computeFromInputs(
             period = period,
             summary = summary,
             trackEntries = rawTracks,
             profile = profile,
             currentDate = currentDate,
         )
+        if (cachedSnap != null && cachedSnap.eligible && cachedSnap.musicAge != null) {
+            val restoredAge = MusicAgeResult(
+                eligible = true,
+                musicAge = cachedSnap.musicAge,
+                averageSongAge = cachedSnap.averageSongAge,
+                weightedReleaseYear = cachedSnap.weightedReleaseYear,
+                qualifiedTracksWithYear = cachedSnap.qualifiedTracksWithYear,
+                totalQualifiedTracks = cachedSnap.totalQualifiedTracks,
+                coverageFraction = cachedSnap.coverageFraction,
+            )
+            val restoredComparison = if (cachedSnap.averageSongAge != null && profile.age != null) {
+                AgeComparisonResult(
+                    actualAge = profile.age,
+                    musicAge = cachedSnap.musicAge,
+                    differenceYears = cachedSnap.musicAge - profile.age,
+                    averageSongAge = cachedSnap.averageSongAge,
+                    summaryLine = comparisonLine(profile.age, cachedSnap.musicAge),
+                )
+            } else {
+                computed.ageComparison
+            }
+            val restoredEra = if (cachedSnap.eraTitle != null && cachedSnap.eraMessage != null) {
+                EraPersonality(cachedSnap.eraTitle, cachedSnap.eraMessage)
+            } else {
+                computed.eraPersonality
+            }
+            return computed.copy(
+                musicAge = restoredAge,
+                ageComparison = restoredComparison,
+                eraPersonality = restoredEra,
+            )
+        }
+
+        if (computed.hasAnyListeningData) {
+            snapshotCache[storageKey] = PersistedAgeSnapshot(
+                fingerprint = historyFingerprint(summary, profile),
+                eligible = computed.musicAge.eligible,
+                musicAge = computed.musicAge.musicAge,
+                averageSongAge = computed.musicAge.averageSongAge,
+                weightedReleaseYear = computed.musicAge.weightedReleaseYear,
+                qualifiedTracksWithYear = computed.musicAge.qualifiedTracksWithYear,
+                totalQualifiedTracks = computed.musicAge.totalQualifiedTracks,
+                coverageFraction = computed.musicAge.coverageFraction,
+                eraTitle = computed.eraPersonality?.title,
+                eraMessage = computed.eraPersonality?.message,
+            )
+            saveSnapshotsToDisk()
+        }
+        return computed
     }
+
+    fun formatDurationReadable(totalMinutes: Long): String {
+        val mins = totalMinutes.coerceAtLeast(0L)
+        if (mins < 60L) return if (mins == 1L) "1 minute" else "$mins minutes"
+        val hrs = mins / 60L
+        val rem = mins % 60L
+        if (rem == 0L) return if (hrs == 1L) "1 hour" else "$hrs hours"
+        val hrLabel = if (hrs == 1L) "1 hr" else "$hrs hrs"
+        return "$hrLabel $rem min"
+    }
+
+    fun formatDurationCompact(totalMinutes: Long): String {
+        val mins = totalMinutes.coerceAtLeast(0L)
+        if (mins < 60L) return "${mins}m"
+        val hrs = mins / 60L
+        val rem = mins % 60L
+        return if (rem == 0L) "${hrs}h" else "${hrs}h ${rem}m"
+    }
+
+    fun formatTrackDurationShort(ms: Long): String {
+        val mins = ms.coerceAtLeast(0L) / 60_000L
+        return if (mins < 1L) "<1m" else "${mins}m"
+    }
+
+    fun formatPlayCount(plays: Int): String =
+        if (plays == 1) "1 play" else "$plays plays"
 
     internal fun computeFromInputs(
         period: WrappedPeriod,
@@ -171,7 +358,7 @@ object WrappedAnalytics {
         val rankedById = summary.songs.associateBy { it.song.videoId }
         qualifiedEntries.forEach { entry ->
             val validatedYear = validateReleaseYear(
-                rawYear = entry.releaseYear,
+                rawYear = entry.releaseYear ?: TrackMetadataEnricher.cachedYear(entry.id),
                 albumTitle = entry.album,
                 songTitle = entry.title,
                 currentYear = currentYear,
@@ -230,7 +417,7 @@ object WrappedAnalytics {
 
         return WrappedReport(
             period = period,
-            periodTitle = if (period == WrappedPeriod.YEARLY) "${currentDate.year} ISAI Wrapped" else "${summary.label} Wrapped",
+            periodTitle = if (period == WrappedPeriod.YEARLY) "${currentDate.year} CasCade Wrapped" else "${summary.label} Wrapped",
             totalMinutes = summary.minutes,
             totalHours = summary.hours,
             totalPlays = summary.totalPlays,

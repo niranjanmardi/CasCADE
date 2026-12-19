@@ -73,7 +73,7 @@ fun PersonalProfileScreen(
     contentPadding: PaddingValues = PaddingValues(),
     onOpenLanguages: () -> Unit,
     onOpenWrapped: () -> Unit,
-    onLaunchCinematicIntro: () -> Unit,
+    onEditArtists: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -124,7 +124,7 @@ fun PersonalProfileScreen(
             title = { Text("Clear Listening Analytics?", fontWeight = FontWeight.W800) },
             text = {
                 Text(
-                    "This removes all locally stored play counts, listening duration buckets, and ISAI Wrapped statistics. Your playlists and favourites remain untouched.",
+                    "This removes all locally stored play counts, listening duration buckets, and CasCade Wrapped statistics. Your playlists and favourites remain untouched.",
                     fontSize = 14.sp,
                 )
             },
@@ -132,7 +132,10 @@ fun PersonalProfileScreen(
                 TextButton(
                     onClick = {
                         scope.launch {
-                            withContext(Dispatchers.IO) { ListeningStats.clearAll() }
+                            withContext(Dispatchers.IO) {
+                                ListeningStats.clearAll()
+                                WrappedAnalytics.clearPersistedSnapshots()
+                            }
                             allTimeReport = withContext(Dispatchers.IO) {
                                 WrappedAnalytics.buildReport(WrappedPeriod.ALL_TIME, profile)
                             }
@@ -275,6 +278,53 @@ fun PersonalProfileScreen(
             }
         }
 
+        // Favourite Artists
+        item {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).clickable(onClick = onEditArtists),
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("FAVOURITE ARTISTS", fontSize = 11.5.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.W700, color = ProfileOrange)
+                        Text("Edit >", fontWeight = FontWeight.W700, color = ProfileOrange, fontSize = 13.sp)
+                    }
+                    if (profile.selectedArtists.isEmpty()) {
+                        Text(
+                            text = "No artists selected yet. Tap to personalise Top Picks and recommendations.",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            profile.selectedArtists.forEach { artist ->
+                                Surface(
+                                    shape = CircleShape,
+                                    color = ProfileRed.copy(alpha = 0.12f),
+                                    border = BorderStroke(1.dp, ProfileRed.copy(alpha = 0.38f)),
+                                ) {
+                                    Text(
+                                        text = artist.name,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.W600,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Preferred Music Languages
         item {
             Surface(
@@ -325,26 +375,18 @@ fun PersonalProfileScreen(
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("LISTENING SNAPSHOT", fontSize = 11.5.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.W700, color = ProfileRed)
                     val rep = allTimeReport
-                    Text("Total listening time: ${rep?.totalMinutes ?: 0} min (${rep?.totalHours ?: 0} hrs)", fontWeight = FontWeight.W600)
+                    Text("Total listening time: ${WrappedAnalytics.formatDurationReadable(rep?.totalMinutes ?: 0L)}", fontWeight = FontWeight.W600)
                     rep?.favouriteDecade?.let { dec ->
                         Text("Favourite music era: ${dec}s", fontWeight = FontWeight.W600)
                     }
                     rep?.topFiveArtists?.firstOrNull()?.let { artist ->
                         Text("Most played artist: ${artist.title}", fontWeight = FontWeight.W600)
                     }
-                    Button(
-                        onClick = onOpenWrapped,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
-                        contentPadding = PaddingValues(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(46.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Brush.horizontalGradient(listOf(ProfileRed, ProfileOrange))),
-                    ) {
-                        Text("Open ISAI Wrapped", fontWeight = FontWeight.W800)
-                    }
+                    Text(
+                        text = "Scroll to the bottom of Home to experience your cinematic CasCade Wrapped.",
+                        fontSize = 12.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
@@ -365,7 +407,7 @@ fun PersonalProfileScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Record Listening Analytics", fontWeight = FontWeight.W600)
-                            Text("Counts active playback locally for ISAI Wrapped", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Counts active playback locally for CasCade Wrapped", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(
                             checked = profile.analyticsEnabled,
@@ -373,11 +415,11 @@ fun PersonalProfileScreen(
                         )
                     }
                     OutlinedButton(
-                        onClick = onLaunchCinematicIntro,
+                        onClick = onOpenWrapped,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Open Cinematic Intro Setup")
+                        Text("Open CasCade Wrapped")
                     }
                     OutlinedButton(
                         onClick = { confirmClearAnalytics = true },

@@ -68,6 +68,6 @@ data class MusicLanguageFilterPreferences(
 ) {
     fun cacheSignature(): String {
         val langs = selectedLanguages.map { it.code }.sorted().joinToString(",")
-        return "mode=${mode.name};langs=$langs;unk=$includeUnknownInStrictMode"
+        return "v=${MusicLanguageClassifier.CLASSIFIER_VERSION};mode=${mode.name};langs=$langs;unk=$includeUnknownInStrictMode"
     }
 }

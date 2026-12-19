@@ -145,7 +145,7 @@ fun IsaiWrappedScreen(
             ) {
                 Column {
                     Text(
-                        text = "ISAI WRAPPED",
+                        text = "CasCade WRAPPED",
                         fontWeight = FontWeight.W900,
                         fontSize = 18.sp,
                         letterSpacing = 1.5.sp,
@@ -288,10 +288,9 @@ fun IsaiWrappedScreen(
                     ) {
                         Text("LISTENING SUMMARY", fontSize = 11.5.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.W700, color = WrappedOrange)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            WrappedMetric("${currentReport.totalMinutes}", "Minutes")
-                            WrappedMetric("${currentReport.totalHours}", "Hours")
-                            WrappedMetric("${currentReport.totalPlays}", "Qualified Plays")
-                            WrappedMetric("${currentReport.uniqueSongs}", "Unique Songs")
+                            WrappedMetric(WrappedAnalytics.formatDurationCompact(currentReport.totalMinutes), "Listening Time")
+                            WrappedMetric("${currentReport.totalPlays}", if (currentReport.totalPlays == 1) "Play" else "Plays")
+                            WrappedMetric("${currentReport.uniqueSongs}", if (currentReport.uniqueSongs == 1) "Song" else "Songs")
                         }
                     }
                 }
@@ -375,14 +374,14 @@ fun IsaiWrappedScreen(
                                 currentReport.topFiveArtists.forEachIndexed { idx, artist ->
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text("#${idx + 1}  ${artist.title}", fontWeight = FontWeight.W600, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                        Text("${(artist.ms / 60_000L).coerceAtLeast(1)}m", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                                        Text(WrappedAnalytics.formatTrackDurationShort(artist.ms), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                                     }
                                 }
                             }
                             currentReport.favouriteAlbum?.let { album ->
                                 Spacer(Modifier.height(4.dp))
                                 Text("FAVOURITE ALBUM", fontSize = 11.5.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.W700, color = WrappedOrange)
-                                Text("${album.title} · ${(album.ms / 60_000L).coerceAtLeast(1)}m", fontWeight = FontWeight.W600)
+                                Text("${album.title} · ${WrappedAnalytics.formatTrackDurationShort(album.ms)}", fontWeight = FontWeight.W600)
                             }
                             currentReport.mostListenedLanguage?.let { lang ->
                                 Spacer(Modifier.height(4.dp))
@@ -493,7 +492,13 @@ private fun MusicAgeOverviewCard(
                         ) {
                             Column(modifier = Modifier.padding(12.dp), horizontalAlignment = Alignment.End) {
                                 Text("Actual Age: ${cmp.actualAge}", fontWeight = FontWeight.W700, fontSize = 13.5.sp)
-                                Text("Diff: ${cmp.differenceYears} yrs", fontSize = 12.5.sp, color = WrappedRed, fontWeight = FontWeight.W700)
+                                val diffVal = kotlin.math.abs(cmp.differenceYears)
+                                val diffText = when {
+                                    cmp.differenceYears > 0 -> "+$diffVal yrs diff"
+                                    cmp.differenceYears < 0 -> "$diffVal yrs fresher"
+                                    else -> "Exact match"
+                                }
+                                Text(diffText, fontSize = 12.5.sp, color = WrappedRed, fontWeight = FontWeight.W700)
                             }
                         }
                     }
@@ -635,7 +640,6 @@ fun WrappedShareDialog(
                             contentDescription = "Wrapped Share Card Preview",
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
-                                .fillMaxSize()
                                 .aspectRatio(options.format.widthPx.toFloat() / options.format.heightPx.toFloat(), matchHeightConstraintsFirst = true),
                         )
                     } else {
@@ -683,7 +687,7 @@ fun WrappedShareDialog(
                                 }
                                 Toast.makeText(
                                     context,
-                                    if (res.isSuccess) "Saved to Pictures/ISAI Sambavam" else "Save failed",
+                                    if (res.isSuccess) "Saved to Pictures/CasCade" else "Save failed",
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             }

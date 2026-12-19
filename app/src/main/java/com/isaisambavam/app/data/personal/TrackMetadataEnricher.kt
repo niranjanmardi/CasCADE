@@ -8,14 +8,23 @@ import com.isaisambavam.app.data.YtMusicRepository
 import com.isaisambavam.app.data.innertube.Innertube
 import com.isaisambavam.app.data.innertube.InnertubeParser
 import com.isaisambavam.app.data.model.Song
+import com.isaisambavam.app.data.stats.ListeningStats
+import com.isaisambavam.app.data.stats.TrackEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import org.json.JSONObject
 import java.io.File
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Local disk-backed cache of validated track release years and language codes
@@ -33,6 +42,7 @@ object TrackMetadataEnricher {
 
     private val yearsByVideoId = ConcurrentHashMap<String, Int>()
     private val langByVideoId = ConcurrentHashMap<String, String>()
+    private val attemptedThisSession = ConcurrentHashMap.newKeySet<String>()
     private val inFlight = ConcurrentHashMap.newKeySet<String>()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -72,22 +82,82 @@ object TrackMetadataEnricher {
     fun enrichAsync(song: Song, onResolved: ((year: Int?, langCode: String?) -> Unit)? = null) {
         if (song.videoId.isBlank()) return
         recordLanguageIfAbsent(song)
-        if (yearsByVideoId.containsKey(song.videoId)) {
-            onResolved?.invoke(cachedYear(song.videoId), langByVideoId[song.videoId])
+        val cached = cachedYear(song.videoId)
+        if (cached != null) {
+            onResolved?.invoke(cached, langByVideoId[song.videoId])
             return
         }
-        if (!inFlight.add(song.videoId)) return
+        if (song.videoId in attemptedThisSession || !inFlight.add(song.videoId)) return
         scope.launch {
             try {
+                attemptedThisSession.add(song.videoId)
                 val resolvedYear = resolveYearSafely(song)
-                // -1 sentinel prevents repeatedly querying unavailable tracks
-                yearsByVideoId[song.videoId] = resolvedYear ?: -1
-                persistAsync()
+                if (resolvedYear != null) {
+                    yearsByVideoId[song.videoId] = resolvedYear
+                    persistAsync()
+                }
                 onResolved?.invoke(resolvedYear, langByVideoId[song.videoId])
             } finally {
                 inFlight.remove(song.videoId)
             }
         }
+    }
+
+    /**
+     * Retroactively enriches qualified historical [TrackEntry] rows that are missing
+     * verified original release years or language codes using local audio tags or
+     * authorized album headers (never video upload dates).
+     */
+    suspend fun enrichHistoryEntries(entries: List<TrackEntry>, maxCount: Int = 35): Int {
+        val pending = entries
+            .filter { it.plays > 0 || it.ms >= 30_000L }
+            .sortedByDescending { it.ms }
+            .filter { (it.releaseYear == null && cachedYear(it.id) == null) && it.id !in attemptedThisSession }
+            .take(maxCount)
+        if (pending.isEmpty()) return 0
+
+        val semaphore = Semaphore(3)
+        val updatedCount = AtomicInteger(0)
+        val anyCacheChanged = AtomicBoolean(false)
+        coroutineScope {
+            pending.map { entry ->
+                async(Dispatchers.IO) {
+                    semaphore.withPermit {
+                        val song = Song(
+                            videoId = entry.id,
+                            title = entry.title,
+                            artist = entry.artist,
+                            thumbnailUrl = entry.art,
+                            artistId = entry.artistId,
+                            albumId = entry.albumId,
+                            albumName = entry.album,
+                        )
+                        val hadLang = langByVideoId.containsKey(entry.id)
+                        recordLanguageIfAbsent(song)
+                        val year = resolveYearSafely(song)
+                        val langCode = langByVideoId[entry.id]
+                        if (!hadLang && langCode != null) {
+                            anyCacheChanged.set(true)
+                        }
+                        if (year != null) {
+                            attemptedThisSession.add(entry.id)
+                            yearsByVideoId[entry.id] = year
+                            updatedCount.incrementAndGet()
+                            anyCacheChanged.set(true)
+                        }
+                        if (year != null || langCode != null) {
+                            ListeningStats.updateTrackMetadata(
+                                videoId = entry.id,
+                                releaseYear = year,
+                                languageCode = langCode,
+                            )
+                        }
+                    }
+                }
+            }.awaitAll()
+        }
+        if (anyCacheChanged.get()) persistAsync()
+        return updatedCount.get()
     }
 
     private suspend fun resolveYearSafely(song: Song): Int? {
@@ -154,6 +224,7 @@ object TrackMetadataEnricher {
     fun clearCache() {
         yearsByVideoId.clear()
         langByVideoId.clear()
+        attemptedThisSession.clear()
         inFlight.clear()
         if (::cacheFile.isInitialized) {
             scope.launch { runCatching { cacheFile.delete() } }
@@ -168,7 +239,8 @@ object TrackMetadataEnricher {
                 val keys = obj.keys()
                 while (keys.hasNext()) {
                     val k = keys.next()
-                    yearsByVideoId[k] = obj.optInt(k, -1)
+                    val yr = obj.optInt(k, -1)
+                    if (yr > 0) yearsByVideoId[k] = yr
                 }
             }
             root.optJSONObject("langs")?.let { obj ->

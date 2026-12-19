@@ -5,9 +5,17 @@ import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalTime
 import kotlin.math.abs
+
+data class SelectedArtist(
+    val id: String,
+    val name: String,
+    val browseId: String? = null,
+    val thumbnailUrl: String? = null,
+)
 
 data class PersonalProfileState(
     val displayName: String = "",
@@ -19,10 +27,13 @@ data class PersonalProfileState(
     val includeUnknownInStrictMode: Boolean = false,
     val analyticsEnabled: Boolean = true,
     val trackLanguageOverrides: Map<String, MusicLanguage> = emptyMap(),
+    val selectedArtists: List<SelectedArtist> = emptyList(),
     val draftStage: Int = 0,
     val draftName: String = "",
     val draftAgeText: String = "",
     val draftLanguages: Set<MusicLanguage> = MusicLanguage.defaultSuggested,
+    val draftArtists: List<SelectedArtist> = emptyList(),
+    val onboardingResetEpoch: Int = 0,
 ) {
     val languageFilterPreferences: MusicLanguageFilterPreferences
         get() = MusicLanguageFilterPreferences(
@@ -36,7 +47,7 @@ data class PersonalProfileState(
         get() {
             val parts = displayName.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
             return when {
-                parts.isEmpty() -> "IS"
+                parts.isEmpty() -> "CC"
                 parts.size == 1 -> parts[0].take(2).uppercase()
                 else -> "${parts.first().first()}${parts.last().first()}".uppercase()
             }
@@ -53,16 +64,18 @@ object PersonalProfileStore {
     private const val KEY_DISPLAY_NAME = "display_name"
     private const val KEY_AGE = "age"
     private const val KEY_HAS_PROFILE = "has_profile"
-    private const val KEY_ONBOARDING_DONE = "personal_onboarding_completed"
+    private const val KEY_ONBOARDING_DONE = "cascade_onboarding_v134_done"
     private const val KEY_LANGUAGES = "preferred_languages"
     private const val KEY_REC_MODE = "recommendation_mode"
     private const val KEY_INCLUDE_UNKNOWN = "include_unknown_strict"
     private const val KEY_ANALYTICS_ENABLED = "analytics_enabled"
     private const val KEY_TRACK_LANG_OVERRIDES = "track_language_overrides"
-    private const val KEY_DRAFT_STAGE = "draft_stage"
+    private const val KEY_DRAFT_STAGE = "cascade_v134_draft_stage"
     private const val KEY_DRAFT_NAME = "draft_name"
     private const val KEY_DRAFT_AGE = "draft_age"
     private const val KEY_DRAFT_LANGS = "draft_languages"
+    private const val KEY_SELECTED_ARTISTS = "selected_artists"
+    private const val KEY_DRAFT_ARTISTS = "draft_artists"
 
     private lateinit var prefs: SharedPreferences
 
@@ -100,6 +113,9 @@ object PersonalProfileStore {
         val draftName = prefs.getString(KEY_DRAFT_NAME, displayName).orEmpty()
         val draftAge = prefs.getString(KEY_DRAFT_AGE, age?.toString().orEmpty()).orEmpty()
         val draftLangs = decodeLanguages(prefs.getString(KEY_DRAFT_LANGS, null), languages)
+        val selectedArtists = decodeArtists(prefs.getString(KEY_SELECTED_ARTISTS, null))
+        val draftArtists = decodeArtists(prefs.getString(KEY_DRAFT_ARTISTS, null))
+            .ifEmpty { selectedArtists }
 
         return PersonalProfileState(
             displayName = displayName,
@@ -111,10 +127,12 @@ object PersonalProfileStore {
             includeUnknownInStrictMode = includeUnknown,
             analyticsEnabled = analytics,
             trackLanguageOverrides = overrides,
+            selectedArtists = selectedArtists,
             draftStage = draftStage,
             draftName = draftName,
             draftAgeText = draftAge,
             draftLanguages = draftLangs,
+            draftArtists = draftArtists,
         )
     }
 
@@ -136,6 +154,8 @@ object PersonalProfileStore {
             .putString(KEY_DRAFT_NAME, next.draftName)
             .putString(KEY_DRAFT_AGE, next.draftAgeText)
             .putString(KEY_DRAFT_LANGS, encodeLanguages(next.draftLanguages))
+            .putString(KEY_SELECTED_ARTISTS, encodeArtists(next.selectedArtists))
+            .putString(KEY_DRAFT_ARTISTS, encodeArtists(next.draftArtists))
         if (commitSync) editor.commit() else editor.apply()
     }
 
@@ -144,6 +164,7 @@ object PersonalProfileStore {
         name: String,
         ageText: String,
         languages: Set<MusicLanguage>,
+        artists: List<SelectedArtist> = _state.value.draftArtists,
     ) {
         persistAndEmit(commitSync = true) { current ->
             current.copy(
@@ -151,6 +172,7 @@ object PersonalProfileStore {
                 draftName = name.take(40),
                 draftAgeText = ageText.filter(Char::isDigit).take(3),
                 draftLanguages = languages,
+                draftArtists = artists,
             )
         }
     }
@@ -160,6 +182,7 @@ object PersonalProfileStore {
         age: Int?,
         languages: Set<MusicLanguage>,
         mode: RecommendationLanguageMode,
+        artists: List<SelectedArtist> = _state.value.selectedArtists,
     ) {
         val cleanName = name.trim().take(40)
         val cleanAge = age?.takeIf { it in 5..120 }
@@ -171,11 +194,43 @@ object PersonalProfileStore {
                 onboardingCompleted = true,
                 preferredLanguages = languages,
                 recommendationMode = mode,
+                selectedArtists = artists,
                 draftStage = 0,
                 draftName = "",
                 draftAgeText = "",
                 draftLanguages = languages,
+                draftArtists = artists,
             )
+        }
+    }
+
+    fun setSelectedArtists(artists: List<SelectedArtist>) {
+        persistAndEmit(commitSync = true) { current ->
+            current.copy(
+                selectedArtists = artists,
+                draftArtists = artists,
+            )
+        }
+    }
+
+    fun updateResolvedArtists(resolvedByName: Map<String, SelectedArtist>) {
+        if (resolvedByName.isEmpty()) return
+        persistAndEmit(commitSync = false) { current ->
+            var changed = false
+            val updated = current.selectedArtists.map { existing ->
+                val match = resolvedByName[existing.name.trim().lowercase()]
+                if (match != null && (existing.browseId.isNullOrBlank() && !match.browseId.isNullOrBlank())) {
+                    changed = true
+                    existing.copy(
+                        id = match.id,
+                        browseId = match.browseId,
+                        thumbnailUrl = existing.thumbnailUrl ?: match.thumbnailUrl,
+                    )
+                } else {
+                    existing
+                }
+            }
+            if (!changed) current else current.copy(selectedArtists = updated, draftArtists = updated)
         }
     }
 
@@ -267,6 +322,31 @@ object PersonalProfileStore {
                 draftName = current.displayName,
                 draftAgeText = current.age?.toString().orEmpty(),
                 draftLanguages = current.preferredLanguages,
+                draftArtists = current.selectedArtists,
+                onboardingResetEpoch = current.onboardingResetEpoch + 1,
+            )
+        }
+    }
+
+    /**
+     * Developer-only reset so the full fresh-install onboarding experience
+     * (Welcome -> Name -> Age -> Artist Selection) can be re-tested without uninstalling.
+     * Playlists, favourites, downloads, and listening history are preserved.
+     */
+    fun resetOnboardingForTesting() {
+        persistAndEmit(commitSync = true) { current ->
+            current.copy(
+                displayName = "",
+                age = null,
+                hasProfile = false,
+                onboardingCompleted = false,
+                selectedArtists = emptyList(),
+                draftStage = 0,
+                draftName = "",
+                draftAgeText = "",
+                draftLanguages = current.preferredLanguages,
+                draftArtists = emptyList(),
+                onboardingResetEpoch = current.onboardingResetEpoch + 1,
             )
         }
     }
@@ -277,12 +357,8 @@ object PersonalProfileStore {
      * so upgraders keep direct entry and can explicitly launch profile setup later.
      */
     fun syncLegacyOnboardingState(legacyComplete: Boolean) {
-        if (!this::prefs.isInitialized) return
-        if (!prefs.contains(KEY_ONBOARDING_DONE) && legacyComplete) {
-            persistAndEmit(commitSync = true) { current ->
-                current.copy(onboardingCompleted = true)
-            }
-        }
+        // Intentional no-op: upgraders from older versions must still experience the
+        // new v1.3+ cinematic onboarding once if KEY_ONBOARDING_DONE is not set.
     }
 
     /**
@@ -301,10 +377,10 @@ object PersonalProfileStore {
             in 17..21 -> "Good evening"
             else -> "Late night vibes"
         }
-        val primary = if (name.isNotEmpty()) "$timeGreeting, $name!" else timeGreeting
+        val primary = if (name.isNotEmpty()) "$timeGreeting, $name" else timeGreeting
         val taglines = if (name.isNotEmpty()) {
             listOf(
-                "Ready for your next sambavam, $name?",
+                "Ready for your next vibe, $name?",
                 "Your music, your mood.",
                 "Konjam music, konjam magic.",
                 "Time for some good vibes.",
@@ -312,7 +388,7 @@ object PersonalProfileStore {
             )
         } else {
             listOf(
-                "Ready for your next sambavam?",
+                "Ready for your next vibe?",
                 "Your music, your mood.",
                 "Konjam music, konjam magic.",
                 "Time for some good vibes.",
@@ -330,6 +406,45 @@ object PersonalProfileStore {
         if (raw == null) return fallback
         if (raw.isBlank()) return emptySet()
         return raw.split(',').mapNotNull(MusicLanguage::fromCode).toSet()
+    }
+
+    private fun encodeArtists(artists: List<SelectedArtist>): String {
+        if (artists.isEmpty()) return ""
+        val arr = JSONArray()
+        artists.forEach { a ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", a.id)
+                    put("name", a.name)
+                    if (!a.browseId.isNullOrBlank()) put("browseId", a.browseId)
+                    if (!a.thumbnailUrl.isNullOrBlank()) put("thumbnailUrl", a.thumbnailUrl)
+                },
+            )
+        }
+        return arr.toString()
+    }
+
+    private fun decodeArtists(raw: String?): List<SelectedArtist> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val id = obj.optString("id").trim()
+                    val name = obj.optString("name").trim()
+                    if (id.isEmpty() || name.isEmpty()) continue
+                    add(
+                        SelectedArtist(
+                            id = id,
+                            name = name,
+                            browseId = obj.optString("browseId").takeIf { it.isNotBlank() },
+                            thumbnailUrl = obj.optString("thumbnailUrl").takeIf { it.isNotBlank() },
+                        ),
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
     }
 
     private fun encodeOverrides(map: Map<String, MusicLanguage>): String {

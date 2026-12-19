@@ -21,6 +21,7 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.core.content.FileProvider
 import com.isaisambavam.app.data.personal.PersonalProfileState
+import com.isaisambavam.app.data.personal.WrappedAnalytics
 import com.isaisambavam.app.data.personal.WrappedReport
 import java.io.File
 import java.io.FileOutputStream
@@ -145,7 +146,7 @@ object WrappedShareCardGenerator {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             letterSpacing = 0.18f
         }
-        canvas.drawText("ISAI WRAPPED", padX, cursorY, headerPaint)
+        canvas.drawText("CasCade WRAPPED", padX, cursorY, headerPaint)
         cursorY += if (isStory) 54f else 42f
 
         val periodPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -266,7 +267,7 @@ object WrappedShareCardGenerator {
         // 4. Highlights rows
         val rows = buildList {
             if (options.includeListeningTime && report.hasAnyListeningData) {
-                add("LISTENING TIME" to "${report.totalMinutes} min · ${report.totalPlays} plays")
+                add("LISTENING TIME" to "${WrappedAnalytics.formatDurationReadable(report.totalMinutes)} · ${WrappedAnalytics.formatPlayCount(report.totalPlays)}")
             }
             if (options.includeFavouriteArtist && report.topFiveArtists.isNotEmpty()) {
                 add("TOP ARTIST" to report.topFiveArtists.first().title)
@@ -326,7 +327,7 @@ object WrappedShareCardGenerator {
                 Shader.TileMode.CLAMP,
             )
         }
-        canvas.drawText("ISAI Sambavam", padX, footerTop + 34f, brandPaint)
+        canvas.drawText("CasCade", padX, footerTop + 34f, brandPaint)
 
         val creditPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#FFD2BC")
@@ -359,13 +360,13 @@ object WrappedShareCardGenerator {
         bitmap: Bitmap,
         format: WrappedCardFormat,
     ): Result<Uri> = runCatching {
-        val filename = "ISAI-Wrapped-${format.name.lowercase()}-${System.currentTimeMillis()}.png"
+        val filename = "CasCade-Wrapped-${format.name.lowercase()}-${System.currentTimeMillis()}.png"
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, filename)
             put(MediaStore.Images.Media.MIME_TYPE, "image/png")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/ISAI Sambavam")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/CasCade")
                 put(MediaStore.Images.Media.IS_PENDING, 1)
             }
         }
@@ -388,7 +389,7 @@ object WrappedShareCardGenerator {
         format: WrappedCardFormat,
     ): Result<Uri> = runCatching {
         val sharedDir = File(context.cacheDir, "shared").apply { mkdirs() }
-        val file = File(sharedDir, "isai-wrapped-${format.name.lowercase()}-${System.currentTimeMillis()}.png")
+        val file = File(sharedDir, "cascade-wrapped-${format.name.lowercase()}-${System.currentTimeMillis()}.png")
         FileOutputStream(file).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }
@@ -396,10 +397,10 @@ object WrappedShareCardGenerator {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_TEXT, "My ISAI Wrapped on ISAI Sambavam!")
+            putExtra(Intent.EXTRA_TEXT, "My CasCade Wrapped on CasCade!")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, "Share ISAI Wrapped").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent.createChooser(intent, "Share CasCade Wrapped").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         uri
     }
 }

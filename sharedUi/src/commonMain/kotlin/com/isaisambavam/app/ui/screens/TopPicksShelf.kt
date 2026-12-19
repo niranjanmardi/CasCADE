@@ -271,6 +271,37 @@ private fun cardText(pick: TopPick, listenerName: String?): CardText {
     }
 }
 
+@Composable
+internal fun VerticalTopPickPoster(
+    pick: TopPick,
+    listenerName: String?,
+    onClick: (TopPick, String) -> Unit,
+    onLongPress: ((TopPick) -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    TopPickCard(
+        pick = pick,
+        listenerName = listenerName,
+        onClick = onClick,
+        onLongPress = onLongPress,
+        modifier = modifier,
+        aspectRatio = 0.94f,
+        cardShape = RoundedCornerShape(24.dp),
+        showLegacyWatermark = false,
+    )
+}
+
+@Composable
+internal fun moodBannerTitle(mood: TopPickMood): String = stringResource(mood.titleRes())
+
+@Composable
+internal fun moodBannerLine(mood: TopPickMood): String = stringResource(mood.lineRes())
+
+@Composable
+internal fun VerticalMoodBannerArt(mood: TopPickMood, modifier: Modifier = Modifier) {
+    MoodArt(mood, mood.style(), modifier, square = false, still = true)
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TopPickCard(
@@ -279,14 +310,17 @@ private fun TopPickCard(
     onClick: (TopPick, String) -> Unit,
     onLongPress: ((TopPick) -> Unit)?,
     modifier: Modifier,
+    aspectRatio: Float = TOP_PICK_RATIO,
+    cardShape: RoundedCornerShape = TopPickShape,
+    showLegacyWatermark: Boolean = true,
 ) {
     val text = cardText(pick, listenerName)
     val longPress = onLongPress?.let { { it(pick) } }
     Box(
         modifier = modifier
-            .aspectRatio(TOP_PICK_RATIO)
-            .clip(TopPickShape)
-            .thumbnailBorder(TopPickShape)
+            .aspectRatio(aspectRatio)
+            .clip(cardShape)
+            .thumbnailBorder(cardShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .longPressMenuClickable(onClick = { onClick(pick, text.title) }, onLongClick = longPress)
             .contextClick(longPress),
@@ -355,7 +389,7 @@ private fun TopPickCard(
                 branded = false
             }
         }
-        if (branded) {
+        if (branded && showLegacyWatermark) {
             Icon(
                 painter = painterResource(Res.drawable.ic_logo),
                 contentDescription = null,

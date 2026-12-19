@@ -2,41 +2,34 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="1024"
-    android:viewportHeight="1024">
-    <!--
-      Original ISAI Sambavam emblem: resonant acoustic crescent + four harmonic bars,
-      sized inside the Android adaptive icon 66dp safe zone (center ~600x600 of 1024).
-    -->
-    <group
-        android:translateX="212"
-        android:translateY="212"
-        android:scaleX="25"
-        android:scaleY="25">
-        <path
-            android:pathData="M17.3,6.2 A8.2,8.2 0 1,0 17.3,17.8"
-            android:strokeWidth="2.1"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeLineCap="round" />
-        <path
-            android:pathData="M7.8,10.0 L7.8,14.0"
-            android:strokeWidth="2.1"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeLineCap="round" />
-        <path
-            android:pathData="M11.3,7.2 L11.3,16.8"
-            android:strokeWidth="2.1"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeLineCap="round" />
-        <path
-            android:pathData="M14.8,8.8 L14.8,15.2"
-            android:strokeWidth="2.1"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeLineCap="round" />
-        <path
-            android:pathData="M18.3,10.2 L18.3,13.8"
-            android:strokeWidth="2.1"
-            android:strokeColor="#FFFF9BB2"
-            android:strokeLineCap="round" />
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Coral-red waveform bars centered in the 66dp adaptive safe zone (21..87) -->
+    <group>
+        <path android:fillColor="#C6615A" android:pathData="M24,49 h1.8 v10 h-1.8 z" />
+        <path android:fillColor="#C6615A" android:pathData="M27.5,45 h1.8 v18 h-1.8 z" />
+        <path android:fillColor="#C6615A" android:pathData="M31,37 h1.8 v34 h-1.8 z" />
+        <path android:fillColor="#C6615A" android:pathData="M34.5,43 h1.8 v22 h-1.8 z" />
+        <path android:fillColor="#C6615A" android:pathData="M38,34 h1.8 v40 h-1.8 z" />
+        <path android:fillColor="#C6615A" android:pathData="M41.5,46 h1.8 v16 h-1.8 z" />
+        <path android:fillColor="#C6615A" android:pathData="M45,39 h1.8 v30 h-1.8 z" />
+        <path android:fillColor="#C6615A" android:pathData="M48.5,31 h1.8 v46 h-1.8 z" />
+        <path android:fillColor="#C6615A" android:pathData="M52,37 h1.8 v34 h-1.8 z" />
+        <path android:fillColor="#C6615A" android:pathData="M55.5,42 h1.8 v24 h-1.8 z" />
+        <path android:fillColor="#C6615A" android:pathData="M59,33 h1.8 v42 h-1.8 z" />
+        <path android:fillColor="#C6615A" android:pathData="M62.5,45 h1.8 v18 h-1.8 z" />
+        <path android:fillColor="#C6615A" android:pathData="M66,38 h1.8 v32 h-1.8 z" />
+        <path android:fillColor="#C6615A" android:pathData="M69.5,35 h1.8 v38 h-1.8 z" />
+        <path android:fillColor="#C6615A" android:pathData="M73,41 h1.8 v26 h-1.8 z" />
+        <path android:fillColor="#C6615A" android:pathData="M76.5,45 h1.8 v18 h-1.8 z" />
+        <path android:fillColor="#C6615A" android:pathData="M80,48 h1.8 v12 h-1.8 z" />
+        <path android:fillColor="#C6615A" android:pathData="M83.5,50 h1.8 v8 h-1.8 z" />
     </group>
+    <!-- Bold black serif-inspired double C monogram ("CasCade") overlaid on the waveform -->
+    <path
+        android:fillColor="#111111"
+        android:pathData="M51.5,43.2 C47.8,40.4 42.3,40.6 38.6,44.1 C34.9,47.6 34.4,54.2 37.3,58.9 C40.2,63.6 46.2,64.8 51.3,61.6 L49.4,58.6 C45.8,60.8 41.8,59.7 40.2,56.5 C38.5,53.2 39.0,48.6 41.6,46.4 C44.2,44.2 47.6,44.2 49.9,46.2 Z" />
+    <path
+        android:fillColor="#111111"
+        android:pathData="M68.5,46.5 C65.4,44.1 60.8,44.3 57.7,47.2 C54.6,50.2 54.2,55.7 56.6,59.6 C59.0,63.5 64.0,64.5 68.3,61.8 L66.7,59.3 C63.7,61.1 60.4,60.2 59.0,57.5 C57.6,54.8 58.0,51.0 60.2,49.1 C62.3,47.3 65.2,47.3 67.1,49.0 Z" />
 </vector>
