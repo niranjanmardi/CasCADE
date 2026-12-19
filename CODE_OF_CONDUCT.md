@@ -1,7 +1,7 @@
 # Code of Conduct
 
 ## Expected Behavior
-Contributors and maintainers participating in ISAISambavam discussions, issues, and pull requests are expected to:
+Contributors and maintainers participating in CasCade discussions, issues, and pull requests are expected to:
 - Communicate constructively and professionally.
 - Treat fellow contributors, maintainers, and users with respect.
 - Focus on technical merits and what is best for the project.
@@ -15,8 +15,8 @@ The following behaviors are unacceptable within the project:
 - Unwelcome sexual attention, advances, or inappropriate language.
 
 ## Reporting
-If you experience or witness unacceptable behavior, report it privately to the ISAISambavam maintainer (Niranjan V) via the repository:
-- Repository: <https://github.com/niranjanmardi/ISAISambavam>
+If you experience or witness unacceptable behavior, report it privately to the CasCade maintainer (Niranjan V) via the repository:
+- Repository: <https://github.com/niranjanmardi/CasCADE>
 
 Reports will be handled privately and with appropriate discretion.
 

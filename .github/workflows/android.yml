@@ -43,7 +43,7 @@ jobs:
     - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: isaisambavam-prod-release-signed
+        name: cascade-prod-release-signed
         path: app/build/outputs/apk/prod/release/*.apk
 
     # Wear OS and Android TV modules are preserved in-tree and excluded from settings.gradle.kts
@@ -51,13 +51,13 @@ jobs:
     - name: Upload Wear OS APK Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: isaisambavam-wear-prod-release-signed
+        name: cascade-wear-prod-release-signed
         path: wearos/build/outputs/apk/prod/release/*.apk
         if-no-files-found: ignore
 
     - name: Upload Android TV APK Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: isaisambavam-tv-prod-release-signed
+        name: cascade-tv-prod-release-signed
         path: tv/build/outputs/apk/prod/release/*.apk
         if-no-files-found: ignore

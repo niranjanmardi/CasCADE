@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-ISAISambavam ships often, so only the latest release gets security fixes. If you're on an older build, update from the [Releases](https://github.com/niranjanmardi/ISAISambavam/releases) page before reporting.
+CasCade ships often, so only the latest release gets security fixes. If you're on an older build, update from the [Releases](https://github.com/niranjanmardi/CasCADE/releases) page before reporting.
 
 | Version             | Supported   |
 | ------------------- | ----------- |
@@ -19,29 +19,29 @@ Report it privately through GitHub: go to the repository's **Security** tab and 
 Please include:
 
 - what the problem is and what an attacker could do with it
-- the affected part (Android app, TV, Wear OS, web app, browser extension or Listen Together server) and version
+- the affected part (Android app, TV, Wear OS, official website / Cloudflare Worker API, or Listen Together server) and version
 - steps to reproduce, or a proof of concept
 - anything you know about a fix
 
-ISAISambavam is maintained by volunteers. We aim to acknowledge a report within 7 days and to tell you whether we accept it within 14. Accepted issues are fixed in the next release where possible, and we'll agree a disclosure date with you. We credit reporters in the release notes unless you'd rather stay anonymous.
+CasCade is maintained by Niranjan V. We aim to acknowledge a report within 7 days and to tell you whether we accept it within 14. Accepted issues are fixed in the next release where possible, and we'll agree a disclosure date with you. We credit reporters in the release notes unless you'd rather stay anonymous.
 
 ## Scope
 
 In scope:
 
-- The ISAISambavam apps in this repository: Android (phone, TV, Wear OS), the web app and the browser extension
+- The CasCade apps in this repository: Android (`app/`), official website & Cloudflare D1 API (`web/`), and TV / Wear OS sources
 - The Listen Together server in `backend/`
-- How ISAISambavam stores and sends account data: Discord, Google and Drive sign-ins, SMB credentials, backups and party codes
+- How CasCade stores and protects local data, release signing, backups, and admin tokens
 - The build and release pipeline in `.github/workflows`
 - Official release artifacts published on this repository's Releases page
 
 Out of scope:
 
-- Vulnerabilities in third-party services ISAISambavam talks to (YouTube, Deezer, Discord, Google and others). Report those to the service.
+- Vulnerabilities in third-party services CasCade talks to (YouTube, Deezer, Discord, Google and others). Report those to the service.
 - Builds from forks, mirrors or app stores this project doesn't publish
 - Attacks that need a rooted or jailbroken device, or physical access to an unlocked one
 - Self-hosted copies of the Listen Together server that were changed or misconfigured
-- Outdated dependencies without a working exploit against ISAISambavam
+- Outdated dependencies without a working exploit against CasCade
 - Denial of service by flooding the public server with traffic
 
 ## Safe harbor

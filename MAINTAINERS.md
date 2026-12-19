@@ -1,14 +1,14 @@
 # Maintainers
 
-This document lists the maintainers responsible for **ISAISambavam**, along with credit to the upstream **BitChord** project creator and contributors.
+This document lists the maintainers responsible for **CasCade**, along with credit to the upstream **BitChord** project creator and contributors.
 
-## Modified Version (ISAISambavam)
+## Modified Version (CasCade)
 
 | Maintainer | GitHub | Responsibilities |
 |---|---|---|
-| Niranjan V | [@niranjanmardi](https://github.com/niranjanmardi) | ISAISambavam maintainer, rebranding, release signing, and ongoing maintenance |
+| Niranjan V | [@niranjanmardi](https://github.com/niranjanmardi) | CasCade maintainer, branding, release signing, official website, and ongoing development |
 
-- **Repository:** <https://github.com/niranjanmardi/ISAISambavam>
+- **Repository:** <https://github.com/niranjanmardi/CasCADE>
 - **Modified:** December 8, 2026 (GNU GPLv3 Section 5(a) notice — see [NOTICE.md](NOTICE.md))
 
 ## Upstream Project (BitChord)

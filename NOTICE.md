@@ -2,12 +2,12 @@
 
 ## Modified Work Notice (GNU GPLv3 Section 5(a))
 
-**ISAISambavam** is a modified derivative work of **BitChord** (<https://github.com/kushagrasinghx/BitChord>), distributed under the **GNU General Public License v3.0 (GPLv3)** (see [LICENSE](LICENSE)).
+**CasCade** (earlier branded `ISAI Sambavam`, package ID `com.isaisambavam.app`) is a modified derivative work of **BitChord** (<https://github.com/kushagrasinghx/BitChord>), distributed under the **GNU General Public License v3.0 (GPLv3)** (see [LICENSE](LICENSE)).
 
 - **Original Project:** BitChord (Copyright © 2026 Kushagra Singh / BitChord Project and Contributors)
-- **Modified Version:** ISAISambavam
-- **Modification Date:** December 8, 2026
-- **Modified-Version Maintainer:** Niranjan V (<https://github.com/niranjanmardi/ISAISambavam>)
+- **Modified Version:** CasCade
+- **Modification Date:** December 8, 2026 (ongoing releases through December 2026)
+- **Modified-Version Maintainer:** Niranjan V (<https://github.com/niranjanmardi/CasCADE>)
 - **Android Application ID:** `com.isaisambavam.app` (TV: `com.isaisambavam.app.tv`, Wear OS: `com.isaisambavam.app`)
 
 In accordance with **GNU GPLv3 Sections 4 and 5**:
@@ -38,9 +38,9 @@ All upstream credits and embedded third-party component notices from BitChord ar
 
 ## Third-Party Integrations Audit & Pre-Release Status
 
-Before publishing **ISAISambavam** APKs or source builds on Google Play, F-Droid, GitHub Releases, or any public distribution channel, all third-party integrations were audited. Unauthorized auxiliary scrapers and hardcoded credentials have been disabled/retired in this release, while core APIs requiring developer credentials or platform agreements are documented below:
+Before publishing **CasCade** APKs or source builds on Google Play, F-Droid, GitHub Releases, or any public distribution channel, all third-party integrations were audited. Unauthorized auxiliary scrapers and hardcoded credentials have been disabled/retired in this release, while core APIs requiring developer credentials or platform agreements are documented below:
 
-### 1. Unauthorized Scrapers & Credentials Disabled/Retired in ISAISambavam
+### 1. Unauthorized Scrapers & Credentials Disabled/Retired in CasCade
 - **JioSaavn (`SourceRegistry.kt`, `JioSaavnSource.kt`, `JioSaavnService.kt`)**: Retired from built-in sources; undocumented `jiosaavn.com/api.php` calls, spoofed `X-Forwarded-For` IP headers, and hardcoded DES decryption (`38346591`) removed.
 - **Spotify Unofficial Scraping (`SpotifyCanvas.kt`, `SpotifyToken.kt`, `SpotifyImporter.kt`, `SpotifyLibrary.kt`, `AccountAndScrobblingScreen.kt`, `SettingsSheet.kt`, `MainActivity.kt`)**: Unofficial `sp_dc` WebView token/TOTP harvesting, Pathfinder GraphQL scraping, Canvas endpoints, and playlist import scraping disabled and hidden from UI pending official **Spotify Web API OAuth 2.0** client credentials.
 - **Apple Music Anonymous JWT Scraping (`AppleMusicCanvas.kt`, `AppleArtistArt.kt`, `AppleArtistPhotos.kt`, `CanvasRepository.kt`)**: Deactivated HTML/`music.apple.com` JS-bundle scraping pending an authorized **Apple MusicKit Developer Token**.
@@ -53,8 +53,8 @@ Before publishing **ISAISambavam** APKs or source builds on Google Play, F-Droid
 
 ### 2. Cloud Backup, Scrobbling, Social & Cast Credentials
 - **Google Drive AppData Backup** (`DriveAuth.kt`): Uses Google Play Services OAuth (`drive.appdata`), which authorizes strictly by **Android package name + signing certificate SHA-1**. Because the application ID changed to `com.isaisambavam.app` and release signing uses your release keystore, you must register an OAuth 2.0 Android client for `com.isaisambavam.app` (and your release SHA-1) in Google Cloud Console; otherwise Drive sign-in/backup fails on release builds.
-- **Discord Rich Presence** (`DiscordApplication.kt`, `DiscordRPC.kt`, `com.my.kizzy.*`): Connects via user-account token to the Discord v9 Gateway (automated user accounts conflict with Discord's Terms of Service) and references an upstream Discord Application ID (`1543679166967193620`). Register an **ISAISambavam** Discord application (or use official Discord Social/RPC SDK authorization) before shipping.
-- **Last.fm API** (`LastFM.kt`, `ArtistFacts.kt`, `app/build.gradle.kts`): Reads `LASTFM_API_KEY` and `LASTFM_SECRET` from `local.properties` or environment variables at build time. Register an ISAISambavam Last.fm API application key before public distribution.
+- **Discord Rich Presence** (`DiscordApplication.kt`, `DiscordRPC.kt`, `com.my.kizzy.*`): Connects via user-account token to the Discord v9 Gateway (automated user accounts conflict with Discord's Terms of Service) and references an upstream Discord Application ID (`1543679166967193620`). Register a **CasCade** Discord application (or use official Discord Social/RPC SDK authorization) before shipping.
+- **Last.fm API** (`LastFM.kt`, `ArtistFacts.kt`, `app/build.gradle.kts`): Reads `LASTFM_API_KEY` and `LASTFM_SECRET` from `local.properties` or environment variables at build time. Register a CasCade Last.fm API application key before public distribution.
 - **ListenBrainz** (`ListenBrainzManager.kt`): Uses public `api.listenbrainz.org` endpoints with per-user tokens (ensure compliance with MetaBrainz API Terms / User-Agent policy).
 
 ### 3. Upstream BitChord Backend Services & Compatibility Protocols

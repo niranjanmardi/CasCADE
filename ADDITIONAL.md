@@ -1,17 +1,9 @@
 # Additional Documentation
 
-Additional ISAISambavam project and development information will be maintained here.
+Additional **CasCade** project and development documentation:
 
 ## Project
-- [Legal Notice, Credits & Compliance](NOTICE.md): GNU GPLv3 modification notice, preserved attributions, and third-party integration authorization review.
+- [CasCade Official Website Documentation](web/README.md): Frontend setup, Cloudflare D1 schema/migrations, admin dashboard secrets, and Pages deployment.
+- [Legal Notice, Credits & Compliance](NOTICE.md): GNU GPLv3 modification notice, preserved attributions, and third-party integration compliance.
 - [Listen Together Server Documentation](backend/README.md): Architecture, synchronization protocol, and deployment instructions for the party server.
 - [Lyrics Translation](docs/LYRICS_TRANSLATION.md): Pipeline documentation for on-demand lyrics translation, timing projection, and UI transitions.
-
-## Development
-Placeholder for project development notes and environment guides.
-
-## Technical Notes
-Placeholder for component-specific technical documentation and implementation notes.
-
-## Future Documentation
-Placeholder for future project and technical documentation.

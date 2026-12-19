@@ -1,6 +1,6 @@
-# Contributing to ISAISambavam
+# Contributing to CasCade
 
-Thank you for contributing to ISAISambavam (a GPLv3 fork of BitChord). Follow these guidelines to ensure an efficient development and review process.
+Thank you for contributing to **CasCade** (a GPLv3 fork derived from BitChord). Follow these guidelines to ensure an efficient development and review process.
 
 ## Proposing Contributions
 - Substantial features, refactors, or UI redesigns should normally be discussed before implementation. Open an issue on GitHub to outline your proposal.
@@ -70,6 +70,6 @@ Distinguish clearly between source metadata, decoder format, internal DSP format
 All pull requests require review and approval by repository maintainers before merging. Maintainers review changes for correctness, architecture fit, and maintainability.
 
 ## Dependencies and Licensing
-ISAISambavam (derived from BitChord) is licensed under the **GNU General Public License v3.0 (GPLv3)**. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+CasCade (derived from BitChord) is licensed under the **GNU General Public License v3.0 (GPLv3)**. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
 
 All contributed code and dependencies must be strictly compatible with GPLv3. Avoid introducing external dependencies unless strictly necessary; any new dependency must be evaluated for necessity, binary size, and license compliance.
