@@ -162,9 +162,14 @@ fun VideosScreen(
                 }
 
                 is UiState.Success -> {
+                    if (state.data.isEmpty()) {
+                        item(key = "videos-empty") {
+                            MessageState("No music videos found for this category.", actionLabel = "Retry", onAction = onRetry)
+                        }
+                    }
                     itemsIndexed(
                         items = state.data,
-                        key = { idx, video -> "video:$idx:${video.videoId}" },
+                        key = { _, video -> "video:${video.videoId}" },
                     ) { _, video ->
                         val active = currentSong != null && currentSong.videoId == video.videoId
                         VideoFeedPosterCard(
@@ -341,7 +346,7 @@ private fun VideoFeedPosterCard(
                 IconButton(onClick = onMore, modifier = Modifier.size(30.dp)) {
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,
-                        contentDescription = null,
+                        contentDescription = "More options",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
                     )

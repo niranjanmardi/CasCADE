@@ -340,7 +340,7 @@ fun ArtistsScreen(
                         }
                         itemsIndexed(
                             items = data.recommendedSongs,
-                            key = { idx, item -> "artist-song:$idx:${item.videoId ?: item.title}" },
+                            key = { _, item -> "artist-song:${item.videoId ?: item.title}" },
                         ) { _, songItem ->
                             val current = currentSong != null && songItem.videoId != null && songItem.videoId == currentSong.videoId
                             Surface(
@@ -423,6 +423,20 @@ fun ArtistsScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    if (data.favouriteArtists.isEmpty() &&
+                        data.recommendedArtists.isEmpty() &&
+                        data.collections.isEmpty() &&
+                        data.recommendedSongs.isEmpty()
+                    ) {
+                        item(key = "artists-empty") {
+                            MessageState(
+                                message = "No artist recommendations found right now. Pick your favourite artists or retry.",
+                                actionLabel = "Retry",
+                                onAction = onRetry,
+                            )
                         }
                     }
 

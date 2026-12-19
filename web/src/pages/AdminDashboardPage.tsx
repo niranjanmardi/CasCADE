@@ -14,9 +14,11 @@ import {
   moderateReview,
   updateAdminRelease,
   updateBugStatus,
+  updateContactStatus,
   updateFeatureStatus,
   type AdminOverview,
   type BugReportItem,
+  type ContactMessageItem,
   type FeatureRequestItem,
   type ReviewItem,
 } from '@/services/api';
@@ -34,9 +36,10 @@ export function AdminDashboardPage() {
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [bugs, setBugs] = useState<BugReportItem[]>([]);
   const [features, setFeatures] = useState<FeatureRequestItem[]>([]);
+  const [messages, setMessages] = useState<ContactMessageItem[]>([]);
   const [releases, setReleases] = useState<ReleaseRecord[]>([]);
   const [tab, setTab] = useState<'reviews' | 'releases' | 'feedback'>('reviews');
-  const [banner, setBanner] = useState<string | null>(null);
+  const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const [newVersion, setNewVersion] = useState('');
   const [newVersionCode, setNewVersionCode] = useState('');
@@ -60,6 +63,7 @@ export function AdminDashboardPage() {
       setReviews(rv);
       setBugs(fb.bugs);
       setFeatures(fb.features);
+      setMessages(fb.messages || []);
       setReleases(rel);
       setAuthError(null);
     } catch (err) {
@@ -76,6 +80,20 @@ export function AdminDashboardPage() {
       void loadAll(token);
     }
   }, [token, loadAll]);
+
+  async function runAction(action: () => Promise<void>, successMessage?: string) {
+    setBanner(null);
+    try {
+      await action();
+      if (successMessage) setBanner({ type: 'ok', text: successMessage });
+      if (token) await loadAll(token);
+    } catch (err) {
+      setBanner({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Operation failed.',
+      });
+    }
+  }
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -102,28 +120,28 @@ export function AdminDashboardPage() {
   async function handleAddRelease(e: React.FormEvent) {
     e.preventDefault();
     if (!token) return;
-    await createAdminRelease(token, {
-      version: newVersion.trim(),
-      versionCode: Number(newVersionCode),
-      architecture: 'arm64-v8a',
-      apkFilename: newFilename.trim(),
-      apkUrl: newUrl.trim(),
-      fileSizeBytes: Number(newSize),
-      sha256Checksum: newChecksum.trim(),
-      releaseNotes: newNotes.trim(),
-      releaseDate: new Date().toISOString().slice(0, 10),
-      isPublished: true,
-      isLatest: newIsLatest,
-    });
-    setNewVersion('');
-    setNewVersionCode('');
-    setNewFilename('');
-    setNewUrl('');
-    setNewSize('');
-    setNewChecksum('');
-    setNewNotes('');
-    setBanner('Release created.');
-    await loadAll(token);
+    await runAction(async () => {
+      await createAdminRelease(token, {
+        version: newVersion.trim(),
+        versionCode: Number(newVersionCode),
+        architecture: 'arm64-v8a',
+        apkFilename: newFilename.trim(),
+        apkUrl: newUrl.trim(),
+        fileSizeBytes: Number(newSize),
+        sha256Checksum: newChecksum.trim(),
+        releaseNotes: newNotes.trim(),
+        releaseDate: new Date().toISOString().slice(0, 10),
+        isPublished: true,
+        isLatest: newIsLatest,
+      });
+      setNewVersion('');
+      setNewVersionCode('');
+      setNewFilename('');
+      setNewUrl('');
+      setNewSize('');
+      setNewChecksum('');
+      setNewNotes('');
+    }, 'Release created cleanly.');
   }
 
   return (
@@ -131,20 +149,20 @@ export function AdminDashboardPage() {
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         {!token ? (
           <GlassCard className="mx-auto max-w-md p-8">
-            <div className="flex items-center gap-2 text-[#E52325]">
+            <div className="flex items-center gap-2 text-purple-400">
               <Lock className="h-5 w-5" />
               <span className="text-xs font-bold uppercase tracking-widest">Admin Access</span>
             </div>
-            <h1 className="mt-2 font-display text-2xl font-extrabold text-zinc-950">
+            <h1 className="mt-2 font-display text-2xl font-extrabold text-white">
               CasCade Official Dashboard
             </h1>
-            <p className="mt-1 text-xs text-zinc-600">
+            <p className="mt-1 text-xs text-zinc-400">
               Authorized via server-side HMAC secrets (`ADMIN_PASSWORD_HASH` / `ADMIN_TOKEN_SECRET`).
             </p>
 
             <form onSubmit={handleLogin} className="mt-6 space-y-4">
               <div>
-                <label htmlFor="admin-pass" className="block text-xs font-semibold text-zinc-700">
+                <label htmlFor="admin-pass" className="block text-xs font-semibold text-zinc-300">
                   Administrator Password
                 </label>
                 <input
@@ -153,68 +171,76 @@ export function AdminDashboardPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-orange-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#E52325]"
+                  className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2.5 text-sm text-white outline-none focus:border-purple-400"
                 />
               </div>
               <button
                 type="submit"
                 disabled={loading}
-                className="cascade-btn-primary w-full rounded-full py-3 text-sm font-bold"
+                className="cascade-btn-primary w-full rounded-full py-3 text-sm font-bold disabled:opacity-60"
               >
                 {loading ? 'Signing in...' : 'Sign In'}
               </button>
-              {authError ? <p className="text-xs font-semibold text-red-700">{authError}</p> : null}
+              {authError ? <p className="text-xs font-semibold text-red-400">{authError}</p> : null}
             </form>
           </GlassCard>
         ) : (
           <div className="space-y-8">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h1 className="font-display text-3xl font-extrabold text-zinc-950">
+                <h1 className="font-display text-3xl font-extrabold text-white">
                   CasCade Admin Dashboard
                 </h1>
-                <p className="text-sm text-zinc-600">Manage APK releases, reviews, bug reports, and feature ideas.</p>
+                <p className="text-sm text-zinc-400">
+                  Manage APK releases, reviews, bug reports, feature requests, and contact messages.
+                </p>
               </div>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-white px-4 py-2 text-xs font-bold text-zinc-800 hover:bg-orange-50"
+                className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-bold text-zinc-200 hover:bg-white/10"
               >
-                <LogOut className="h-4 w-4 text-[#E52325]" />
+                <LogOut className="h-4 w-4 text-purple-400" />
                 Sign Out
               </button>
             </div>
 
             {banner ? (
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800">
-                {banner}
+              <div
+                className={`rounded-2xl border px-4 py-2.5 text-xs font-semibold ${
+                  banner.type === 'ok'
+                    ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
+                    : 'border-red-500/30 bg-red-500/15 text-red-300'
+                }`}
+              >
+                {banner.text}
               </div>
             ) : null}
 
             {overview ? (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <GlassCard className="p-5">
-                  <div className="text-xs text-zinc-500">Download Events</div>
-                  <div className="mt-1 font-display text-2xl font-extrabold text-zinc-950">
+                  <div className="text-xs text-zinc-400">Download Events</div>
+                  <div className="mt-1 font-display text-2xl font-extrabold text-white">
                     {overview.totalDownloads} / {overview.totalClicks} clicks
                   </div>
                 </GlassCard>
                 <GlassCard className="p-5">
-                  <div className="text-xs text-zinc-500">Latest Version</div>
-                  <div className="mt-1 font-display text-2xl font-extrabold text-zinc-950">
+                  <div className="text-xs text-zinc-400">Latest Version</div>
+                  <div className="mt-1 font-display text-2xl font-extrabold text-white">
                     v{overview.latestVersion}
                   </div>
                 </GlassCard>
                 <GlassCard className="p-5">
-                  <div className="text-xs text-zinc-500">Reviews (Approved / Pending)</div>
-                  <div className="mt-1 font-display text-2xl font-extrabold text-zinc-950">
+                  <div className="text-xs text-zinc-400">Reviews (Approved / Pending)</div>
+                  <div className="mt-1 font-display text-2xl font-extrabold text-white">
                     {overview.approvedReviews} / {overview.pendingReviews}
                   </div>
                 </GlassCard>
                 <GlassCard className="p-5">
-                  <div className="text-xs text-zinc-500">Bugs / Feature Requests</div>
-                  <div className="mt-1 font-display text-2xl font-extrabold text-zinc-950">
-                    {overview.bugReports} / {overview.featureRequests}
+                  <div className="text-xs text-zinc-400">Bugs / Features / Contact</div>
+                  <div className="mt-1 font-display text-2xl font-extrabold text-white">
+                    {overview.bugReports} / {overview.featureRequests} / {overview.contactMessages}
                   </div>
                 </GlassCard>
               </div>
@@ -229,7 +255,7 @@ export function AdminDashboardPage() {
                   className={`rounded-full px-5 py-2 text-xs font-bold uppercase tracking-wider ${
                     tab === key
                       ? 'cascade-btn-primary'
-                      : 'border border-orange-200 bg-white text-zinc-700'
+                      : 'border border-white/10 bg-white/5 text-zinc-300'
                   }`}
                 >
                   {key}
@@ -239,65 +265,72 @@ export function AdminDashboardPage() {
 
             {tab === 'reviews' ? (
               <div className="space-y-3">
-                {reviews.map((rev) => (
-                  <GlassCard key={rev.id} className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2 text-xs">
-                        <span className="rounded-full bg-orange-100 px-2.5 py-0.5 font-bold uppercase text-[#D62828]">
-                          {rev.status}
-                        </span>
-                        <span className="font-bold text-zinc-900">{rev.display_name}</span>
-                        <span className="text-zinc-500">{rev.rating}★</span>
+                {reviews.length === 0 ? (
+                  <GlassCard className="p-6 text-sm text-zinc-400">No reviews submitted yet.</GlassCard>
+                ) : (
+                  reviews.map((rev) => (
+                    <GlassCard
+                      key={rev.id}
+                      className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 text-xs">
+                          <span className="rounded-full border border-purple-500/30 bg-purple-500/15 px-2.5 py-0.5 font-bold uppercase text-purple-200">
+                            {rev.status}
+                          </span>
+                          <span className="font-bold text-white">{rev.display_name}</span>
+                          <span className="text-zinc-400">{rev.rating}★</span>
+                        </div>
+                        <div className="text-sm font-bold text-white">{rev.title}</div>
+                        <p className="text-xs text-zinc-400">{rev.body}</p>
                       </div>
-                      <div className="text-sm font-bold text-zinc-900">{rev.title}</div>
-                      <p className="text-xs text-zinc-600">{rev.body}</p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          moderateReview(token, rev.id, 'approved').then(() => loadAll(token))
-                        }
-                        className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800"
-                      >
-                        <Check className="h-3.5 w-3.5" /> Approve
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          moderateReview(token, rev.id, 'rejected').then(() => loadAll(token))
-                        }
-                        className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-800"
-                      >
-                        <X className="h-3.5 w-3.5" /> Reject
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          moderateReview(token, rev.id, 'hidden').then(() => loadAll(token))
-                        }
-                        className="inline-flex items-center gap-1 rounded-full bg-zinc-200 px-3 py-1.5 text-xs font-bold text-zinc-800"
-                      >
-                        <EyeOff className="h-3.5 w-3.5" /> Hide
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => deleteReview(token, rev.id).then(() => loadAll(token))}
-                        className="inline-flex items-center gap-1 rounded-full bg-red-100 px-3 py-1.5 text-xs font-bold text-red-800"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" /> Delete
-                      </button>
-                    </div>
-                  </GlassCard>
-                ))}
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void runAction(() => moderateReview(token, rev.id, 'approved'))
+                          }
+                          className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-3 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/30"
+                        >
+                          <Check className="h-3.5 w-3.5" /> Approve
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void runAction(() => moderateReview(token, rev.id, 'rejected'))
+                          }
+                          className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-3 py-1.5 text-xs font-bold text-amber-300 hover:bg-amber-500/30"
+                        >
+                          <X className="h-3.5 w-3.5" /> Reject
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void runAction(() => moderateReview(token, rev.id, 'hidden'))
+                          }
+                          className="inline-flex items-center gap-1 rounded-full bg-zinc-700/70 px-3 py-1.5 text-xs font-bold text-zinc-200 hover:bg-zinc-700"
+                        >
+                          <EyeOff className="h-3.5 w-3.5" /> Hide
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void runAction(() => deleteReview(token, rev.id))}
+                          className="inline-flex items-center gap-1 rounded-full bg-red-500/20 px-3 py-1.5 text-xs font-bold text-red-300 hover:bg-red-500/30"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Delete
+                        </button>
+                      </div>
+                    </GlassCard>
+                  ))
+                )}
               </div>
             ) : null}
 
             {tab === 'releases' ? (
               <div className="grid gap-6 lg:grid-cols-12">
                 <GlassCard className="p-6 lg:col-span-5">
-                  <h2 className="flex items-center gap-2 font-display text-lg font-bold text-zinc-900">
-                    <Plus className="h-5 w-5 text-[#E52325]" /> Publish New Release
+                  <h2 className="flex items-center gap-2 font-display text-lg font-bold text-white">
+                    <Plus className="h-5 w-5 text-purple-400" /> Publish New Release
                   </h2>
                   <form onSubmit={handleAddRelease} className="mt-4 space-y-3 text-sm">
                     <input
@@ -306,7 +339,7 @@ export function AdminDashboardPage() {
                       placeholder="Version (e.g. 1.5.1)"
                       value={newVersion}
                       onChange={(e) => setNewVersion(e.target.value)}
-                      className="w-full rounded-xl border border-orange-200 bg-white px-3 py-2"
+                      className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-white placeholder-zinc-500"
                     />
                     <input
                       type="number"
@@ -314,7 +347,7 @@ export function AdminDashboardPage() {
                       placeholder="Version code (e.g. 55)"
                       value={newVersionCode}
                       onChange={(e) => setNewVersionCode(e.target.value)}
-                      className="w-full rounded-xl border border-orange-200 bg-white px-3 py-2"
+                      className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-white placeholder-zinc-500"
                     />
                     <input
                       type="text"
@@ -322,7 +355,7 @@ export function AdminDashboardPage() {
                       placeholder="APK filename"
                       value={newFilename}
                       onChange={(e) => setNewFilename(e.target.value)}
-                      className="w-full rounded-xl border border-orange-200 bg-white px-3 py-2"
+                      className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-white placeholder-zinc-500"
                     />
                     <input
                       type="url"
@@ -330,7 +363,7 @@ export function AdminDashboardPage() {
                       placeholder="APK GitHub Release URL"
                       value={newUrl}
                       onChange={(e) => setNewUrl(e.target.value)}
-                      className="w-full rounded-xl border border-orange-200 bg-white px-3 py-2"
+                      className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-white placeholder-zinc-500"
                     />
                     <input
                       type="number"
@@ -338,7 +371,7 @@ export function AdminDashboardPage() {
                       placeholder="File size (bytes)"
                       value={newSize}
                       onChange={(e) => setNewSize(e.target.value)}
-                      className="w-full rounded-xl border border-orange-200 bg-white px-3 py-2"
+                      className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-white placeholder-zinc-500"
                     />
                     <input
                       type="text"
@@ -346,7 +379,7 @@ export function AdminDashboardPage() {
                       placeholder="SHA-256 checksum"
                       value={newChecksum}
                       onChange={(e) => setNewChecksum(e.target.value)}
-                      className="w-full rounded-xl border border-orange-200 bg-white px-3 py-2"
+                      className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-white placeholder-zinc-500"
                     />
                     <textarea
                       required
@@ -354,9 +387,9 @@ export function AdminDashboardPage() {
                       placeholder="Release notes"
                       value={newNotes}
                       onChange={(e) => setNewNotes(e.target.value)}
-                      className="w-full rounded-xl border border-orange-200 bg-white px-3 py-2"
+                      className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-white placeholder-zinc-500"
                     />
-                    <label className="flex items-center gap-2 text-xs font-semibold text-zinc-700">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
                       <input
                         type="checkbox"
                         checked={newIsLatest}
@@ -364,7 +397,10 @@ export function AdminDashboardPage() {
                       />
                       Mark as Latest Release
                     </label>
-                    <button type="submit" className="cascade-btn-primary w-full rounded-full py-2.5 text-sm font-bold">
+                    <button
+                      type="submit"
+                      className="cascade-btn-primary w-full rounded-full py-2.5 text-sm font-bold"
+                    >
                       Save Release
                     </button>
                   </form>
@@ -375,21 +411,24 @@ export function AdminDashboardPage() {
                     <GlassCard key={rel.id} className="p-5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                          <div className="font-display text-base font-bold text-zinc-900">
-                            v{rel.version} (Code {rel.version_code}) {rel.is_latest === 1 ? '• LATEST' : ''}
+                          <div className="font-display text-base font-bold text-white">
+                            v{rel.version} (Code {rel.version_code}){' '}
+                            {rel.is_latest === 1 ? '• LATEST' : ''}
                           </div>
-                          <div className="text-xs text-zinc-500">
+                          <div className="text-xs text-zinc-400">
                             {rel.apk_filename} &bull; {formatFileSize(rel.file_size_bytes)}
                           </div>
                         </div>
                         <button
                           type="button"
                           onClick={() =>
-                            updateAdminRelease(token, rel.id, {
-                              isPublished: rel.is_published !== 1,
-                            }).then(() => loadAll(token))
+                            void runAction(() =>
+                              updateAdminRelease(token, rel.id, {
+                                isPublished: rel.is_published !== 1,
+                              }),
+                            )
                           }
-                          className="rounded-full border border-orange-200 bg-white px-3 py-1 text-xs font-bold text-zinc-800"
+                          className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-bold text-zinc-200 hover:bg-white/10"
                         >
                           {rel.is_published === 1 ? 'Unpublish' : 'Publish'}
                         </button>
@@ -401,62 +440,113 @@ export function AdminDashboardPage() {
             ) : null}
 
             {tab === 'feedback' ? (
-              <div className="grid gap-6 lg:grid-cols-2">
+              <div className="grid gap-6 lg:grid-cols-3">
                 <div className="space-y-3">
-                  <h2 className="font-display text-lg font-bold text-zinc-900">Bug Reports</h2>
-                  {bugs.map((bug) => (
-                    <GlassCard key={bug.id} className="p-4 space-y-2">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-bold text-[#E52325]">{bug.category} (v{bug.app_version})</span>
-                        <select
-                          value={bug.status}
-                          onChange={(e) =>
-                            updateBugStatus(token, bug.id, e.target.value as BugReportItem['status']).then(() =>
-                              loadAll(token),
-                            )
-                          }
-                          className="rounded-lg border border-orange-200 bg-white px-2 py-1 text-xs"
-                        >
-                          <option value="open">Open</option>
-                          <option value="in_review">In Review</option>
-                          <option value="resolved">Resolved</option>
-                          <option value="closed">Closed</option>
-                        </select>
-                      </div>
-                      <div className="text-sm font-bold text-zinc-900">{bug.title}</div>
-                      <p className="text-xs text-zinc-600">{bug.description}</p>
-                    </GlassCard>
-                  ))}
+                  <h2 className="font-display text-lg font-bold text-white">Contact Messages</h2>
+                  {messages.length === 0 ? (
+                    <GlassCard className="p-4 text-xs text-zinc-400">No contact messages yet.</GlassCard>
+                  ) : (
+                    messages.map((msg) => (
+                      <GlassCard key={msg.id} className="space-y-2 p-4">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-bold text-purple-300">{msg.name}</span>
+                          <select
+                            value={msg.status}
+                            onChange={(e) =>
+                              void runAction(() =>
+                                updateContactStatus(
+                                  token,
+                                  msg.id,
+                                  e.target.value as ContactMessageItem['status'],
+                                ),
+                              )
+                            }
+                            className="rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-xs text-white"
+                          >
+                            <option value="unread">Unread</option>
+                            <option value="replied">Replied</option>
+                            <option value="archived">Archived</option>
+                          </select>
+                        </div>
+                        <div className="text-sm font-bold text-white">{msg.subject}</div>
+                        <div className="text-[11px] text-zinc-500">{msg.email}</div>
+                        <p className="text-xs text-zinc-400">{msg.message}</p>
+                      </GlassCard>
+                    ))
+                  )}
                 </div>
 
                 <div className="space-y-3">
-                  <h2 className="font-display text-lg font-bold text-zinc-900">Feature Requests</h2>
-                  {features.map((feat) => (
-                    <GlassCard key={feat.id} className="p-4 space-y-2">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-bold text-[#FF6B00]">Feature Idea</span>
-                        <select
-                          value={feat.status}
-                          onChange={(e) =>
-                            updateFeatureStatus(
-                              token,
-                              feat.id,
-                              e.target.value as FeatureRequestItem['status'],
-                            ).then(() => loadAll(token))
-                          }
-                          className="rounded-lg border border-orange-200 bg-white px-2 py-1 text-xs"
-                        >
-                          <option value="submitted">Submitted</option>
-                          <option value="planned">Planned</option>
-                          <option value="in_development">In Development</option>
-                          <option value="released">Released</option>
-                          <option value="declined">Declined</option>
-                        </select>
-                      </div>
-                      <div className="text-sm font-bold text-zinc-900">{feat.title}</div>
-                      <p className="text-xs text-zinc-600">{feat.description}</p>
-                    </GlassCard>
-                  ))}
+                  <h2 className="font-display text-lg font-bold text-white">Bug Reports</h2>
+                  {bugs.length === 0 ? (
+                    <GlassCard className="p-4 text-xs text-zinc-400">No bug reports yet.</GlassCard>
+                  ) : (
+                    bugs.map((bug) => (
+                      <GlassCard key={bug.id} className="space-y-2 p-4">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-bold text-red-300">
+                            {bug.category} (v{bug.app_version})
+                          </span>
+                          <select
+                            value={bug.status}
+                            onChange={(e) =>
+                              void runAction(() =>
+                                updateBugStatus(
+                                  token,
+                                  bug.id,
+                                  e.target.value as BugReportItem['status'],
+                                ),
+                              )
+                            }
+                            className="rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-xs text-white"
+                          >
+                            <option value="open">Open</option>
+                            <option value="in_review">In Review</option>
+                            <option value="resolved">Resolved</option>
+                            <option value="closed">Closed</option>
+                          </select>
+                        </div>
+                        <div className="text-sm font-bold text-white">{bug.title}</div>
+                        <p className="text-xs text-zinc-400">{bug.description}</p>
+                      </GlassCard>
+                    ))
+                  )}
+                </div>
+
+                <div className="space-y-3">
+                  <h2 className="font-display text-lg font-bold text-white">Feature Requests</h2>
+                  {features.length === 0 ? (
+                    <GlassCard className="p-4 text-xs text-zinc-400">No feature requests yet.</GlassCard>
+                  ) : (
+                    features.map((feat) => (
+                      <GlassCard key={feat.id} className="space-y-2 p-4">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-bold text-purple-300">Feature Idea</span>
+                          <select
+                            value={feat.status}
+                            onChange={(e) =>
+                              void runAction(() =>
+                                updateFeatureStatus(
+                                  token,
+                                  feat.id,
+                                  e.target.value as FeatureRequestItem['status'],
+                                ),
+                              )
+                            }
+                            className="rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-xs text-white"
+                          >
+                            <option value="submitted">Submitted</option>
+                            <option value="planned">Planned</option>
+                            <option value="in_development">In Development</option>
+                            <option value="released">Released</option>
+                            <option value="declined">Declined</option>
+                          </select>
+                        </div>
+                        <div className="text-sm font-bold text-white">{feat.title}</div>
+                        <p className="text-xs text-zinc-400">{feat.description}</p>
+                      </GlassCard>
+                    ))
+                  )}
                 </div>
               </div>
             ) : null}

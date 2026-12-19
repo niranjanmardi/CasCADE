@@ -1951,19 +1951,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _refreshing.value = _refreshing.value + feed
         viewModelScope.launch {
             try {
+                if (feed == Feed.HOME) {
+                    homeLoadJob?.cancel()
+                    homeLoadGeneration.incrementAndGet()
+                }
                 when (feed) {
                     Feed.HOME -> refreshHome(identity)
                     Feed.EXPLORE -> fetchExplore()
                     Feed.ARTISTS -> fetchArtists()
-                    Feed.VIDEOS -> fetchVideos()
+                    Feed.VIDEOS -> fetchVideos(videosGeneration)
                     Feed.LIBRARY -> fetchLibrary(identity)
                     Feed.MIXES -> fetchMixes(identity)
                 }
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
                 Log.w("ISAISambavam", "refresh($feed) failed: ${t.message}")
-                if (feed == Feed.HOME && _home.value !is UiState.Success) {
-                    _home.value = UiState.Error(t.friendly())
+                when (feed) {
+                    Feed.HOME -> if (_home.value !is UiState.Success) _home.value = UiState.Error(t.friendly())
+                    Feed.EXPLORE -> if (_explore.value !is UiState.Success) _explore.value = UiState.Error(t.friendly())
+                    Feed.ARTISTS -> if (_artists.value !is UiState.Success) _artists.value = UiState.Error(t.friendly())
+                    Feed.VIDEOS -> if (_videos.value !is UiState.Success) _videos.value = UiState.Error(t.friendly())
+                    else -> Unit
                 }
             } finally {
                 _refreshing.value = _refreshing.value - feed
@@ -1986,6 +1994,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var artistsRequested = false
     private var artistsDirty = false
+    private var artistsJob: Job? = null
 
     fun onArtistsShown() {
         if (!artistsRequested || artistsDirty) loadArtists()
@@ -1994,8 +2003,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun loadArtists() {
         artistsRequested = true
         artistsDirty = false
+        artistsJob?.cancel()
         _artists.value = UiState.Loading
-        viewModelScope.launch { fetchArtists() }
+        artistsJob = viewModelScope.launch { fetchArtists() }
     }
 
     private suspend fun fetchArtists() = coroutineScope {
@@ -2121,6 +2131,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var videosRequested = false
     private var videosDirty = false
     private var videosContinuation: String? = null
+    private var videosGeneration = 0L
+    private var videosJob: Job? = null
+    private var videosLoadMoreJob: Job? = null
 
     fun onVideosShown() {
         if (!videosRequested || videosDirty) loadVideos()
@@ -2136,9 +2149,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         videosRequested = true
         videosDirty = false
         videosContinuation = null
+        val gen = ++videosGeneration
+        videosJob?.cancel()
+        videosLoadMoreJob?.cancel()
         _videosLoadingMore.value = false
         _videos.value = UiState.Loading
-        viewModelScope.launch { fetchVideos() }
+        videosJob = viewModelScope.launch { fetchVideos(gen) }
     }
 
     private fun buildVideoQuery(category: VideoCategory, profile: com.isaisambavam.app.data.personal.PersonalProfileState): String {
@@ -2170,12 +2186,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun fetchVideos() {
+    private suspend fun fetchVideos(generation: Long = videosGeneration) {
         try {
             val profile = PersonalProfileStore.state.value
             val query = buildVideoQuery(_videoCategory.value, profile)
             YtMusicRepository.searchPage(query, SearchFilter.VIDEOS)
                 .onSuccess { page ->
+                    if (generation != videosGeneration) return@onSuccess
                     val rawSongs = page.rows.mapNotNull { res ->
                         when (res) {
                             is com.isaisambavam.app.data.model.SearchResult.TopTrack -> res.song.copy(isVideo = true)
@@ -2191,13 +2208,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 .onFailure { failure ->
-                    if (_videos.value !is UiState.Success) {
+                    if (generation == videosGeneration && _videos.value !is UiState.Success) {
                         _videos.value = UiState.Error(failure.friendly())
                     }
                 }
         } catch (t: Throwable) {
             if (t is CancellationException) throw t
-            if (_videos.value !is UiState.Success) {
+            if (generation == videosGeneration && _videos.value !is UiState.Success) {
                 _videos.value = UiState.Error(t.friendly())
             }
         }
@@ -2206,10 +2223,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun loadMoreVideos() {
         val token = videosContinuation ?: return
         if (_videosLoadingMore.value) return
+        val gen = videosGeneration
         _videosLoadingMore.value = true
-        viewModelScope.launch {
+        videosLoadMoreJob = viewModelScope.launch {
             try {
                 YtMusicRepository.searchContinuation(token, SearchFilter.VIDEOS).onSuccess { page ->
+                    if (gen != videosGeneration) return@onSuccess
                     val current = (_videos.value as? UiState.Success)?.data.orEmpty()
                     val seen = current.mapTo(HashSet()) { it.videoId }
                     val added = page.rows.mapNotNull { res ->
@@ -2225,7 +2244,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             } finally {
-                _videosLoadingMore.value = false
+                if (gen == videosGeneration) {
+                    _videosLoadingMore.value = false
+                }
             }
         }
     }

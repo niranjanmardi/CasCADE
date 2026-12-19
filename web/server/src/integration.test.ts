@@ -186,6 +186,18 @@ describe('CasCade Official Render PostgreSQL API end-to-end integration', () => 
     });
     expect(featRes.status).toBe(201);
 
+    const contactRes = await fetch(`${baseUrl}/api/contact`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Listener',
+        email: 'listener@example.com',
+        subject: 'Question about CasCade',
+        message: 'Does v1.5.0 preserve local playlists after updating?',
+      }),
+    });
+    expect(contactRes.status).toBe(201);
+
     const overview = (await (
       await fetch(`${baseUrl}/api/admin/overview`, {
         headers: { authorization: `Bearer ${token}` },
@@ -195,12 +207,14 @@ describe('CasCade Official Render PostgreSQL API end-to-end integration', () => 
       pendingReviews: number;
       bugReports: number;
       featureRequests: number;
+      contactMessages: number;
       totalDownloads: number;
     };
     expect(overview.approvedReviews).toBe(1);
     expect(overview.pendingReviews).toBe(0);
     expect(overview.bugReports).toBe(1);
     expect(overview.featureRequests).toBe(1);
+    expect(overview.contactMessages).toBe(1);
     expect(overview.totalDownloads).toBe(1);
   });
 });

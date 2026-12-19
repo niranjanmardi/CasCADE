@@ -76,6 +76,18 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   request_count INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS contact_messages (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  message TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'unread' CHECK (status IN ('unread', 'replied', 'archived')),
+  ip_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 INSERT INTO releases (
   version,
   version_code,
@@ -100,7 +112,7 @@ INSERT INTO releases (
   'CasCade-v1.5.0-ARM64.apk',
   'https://github.com/niranjanmardi/CasCADE/releases/download/v1.5.0/CasCade-v1.5.0-ARM64.apk',
   45959471,
-  'AC5DEF637E6C3A64EB1AB2449DFB0D2A07839F810A6BE7EAE03CC345CF68EF48',
+  '2CBF87D3E4D4CBC24B0FF4AE88410A77794A2CAAEEA3C99D96A2EF007B29DCC4',
   'Personalized animated startup sequence; Dynamic Bento Home feed; Dedicated Artists & Videos tabs; 5-tab navigation (Home, Explore, Artists, Videos, Library) with top-bar Search.',
   '2026-12-19',
   1,

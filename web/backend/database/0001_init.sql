@@ -101,7 +101,7 @@ INSERT OR IGNORE INTO releases (
   'CasCade-v1.5.0-ARM64.apk',
   'https://github.com/niranjanmardi/CasCADE/releases/download/v1.5.0/CasCade-v1.5.0-ARM64.apk',
   45959471,
-  'AC5DEF637E6C3A64EB1AB2449DFB0D2A07839F810A6BE7EAE03CC345CF68EF48',
+  '2CBF87D3E4D4CBC24B0FF4AE88410A77794A2CAAEEA3C99D96A2EF007B29DCC4',
   'Personalized animated startup sequence; Dynamic Bento Home feed; Dedicated Artists & Videos tabs; 5-tab navigation (Home, Explore, Artists, Videos, Library) with top-bar Search.',
   '2026-12-19',
   1,

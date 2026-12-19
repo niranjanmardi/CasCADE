@@ -106,7 +106,7 @@ The complete source code for **CasCade Official** lives in [`web/`](web/README.m
 - **Latest Release:** [`CasCade v1.5.0` (ARM64 / `arm64-v8a`)](https://github.com/niranjanmardi/CasCADE/releases)
 - **Package ID:** `com.isaisambavam.app` (`versionCode: 54`)
 - **APK Filename:** `CasCade-v1.5.0-ARM64.apk` (`45,959,471` bytes / `43.83 MiB`)
-- **SHA-256:** `AC5DEF637E6C3A64EB1AB2449DFB0D2A07839F810A6BE7EAE03CC345CF68EF48`
+- **SHA-256:** `2CBF87D3E4D4CBC24B0FF4AE88410A77794A2CAAEEA3C99D96A2EF007B29DCC4`
 
 Sideloading on Android requires enabling *"Install unknown apps"* for your browser or file manager when prompted.
 

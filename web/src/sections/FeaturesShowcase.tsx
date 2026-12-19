@@ -12,11 +12,11 @@ export function FeaturesShowcase() {
       <div className="mx-auto max-w-7xl space-y-8">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div className="max-w-2xl space-y-3">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#E52325]">
-              Feature Showcase
+            <span className="text-xs font-bold uppercase tracking-widest text-purple-400">
+              Implemented Features
             </span>
-            <h2 className="font-display text-3xl font-extrabold tracking-tight text-zinc-950 sm:text-4xl">
-              Crafted for every screen inside CasCade
+            <h2 className="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+              Built for listeners, not clutter
             </h2>
           </div>
 
@@ -31,7 +31,7 @@ export function FeaturesShowcase() {
                   className={`rounded-full px-4 py-2 text-xs font-semibold transition sm:text-sm ${
                     active
                       ? 'cascade-btn-primary'
-                      : 'border border-orange-200/80 bg-white/75 text-zinc-700 hover:bg-white'
+                      : 'border border-white/10 bg-white/5 text-zinc-300 hover:border-purple-400/40 hover:text-white'
                   }`}
                 >
                   {item.label}
@@ -41,22 +41,20 @@ export function FeaturesShowcase() {
           </div>
         </div>
 
-        <GlassCard className="overflow-hidden p-6 sm:p-10">
+        <GlassCard className="p-6 sm:p-10">
           <div className="grid items-center gap-8 lg:grid-cols-12">
             <div className="space-y-5 lg:col-span-7">
-              <span
-                className={`inline-block rounded-full bg-gradient-to-r ${current.accent} px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-white`}
-              >
+              <span className="inline-block rounded-full border border-purple-500/30 bg-purple-500/15 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-purple-200">
                 {current.label}
               </span>
-              <h3 className="font-display text-2xl font-extrabold text-zinc-950 sm:text-3xl">
+              <h3 className="font-display text-2xl font-extrabold text-white sm:text-3xl">
                 {current.headline}
               </h3>
-              <p className="text-base leading-relaxed text-zinc-600">{current.summary}</p>
+              <p className="text-base leading-relaxed text-zinc-400">{current.summary}</p>
               <ul className="space-y-2.5 pt-2">
                 {current.highlights.map((bullet) => (
-                  <li key={bullet} className="flex items-start gap-2.5 text-sm font-medium text-zinc-800">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#E52325]" />
+                  <li key={bullet} className="flex items-start gap-2.5 text-sm font-medium text-zinc-200">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-purple-400" />
                     <span>{bullet}</span>
                   </li>
                 ))}
@@ -73,14 +71,14 @@ export function FeaturesShowcase() {
                     onClick={() => setActiveId(card.id)}
                     className={`rounded-2xl border p-4 text-left transition ${
                       selected
-                        ? 'border-[#E52325]/50 bg-gradient-to-br from-orange-50 to-red-50 shadow-sm'
-                        : 'border-orange-200/50 bg-white/70 hover:bg-white'
+                        ? 'border-purple-500/60 bg-purple-500/15'
+                        : 'border-white/10 bg-white/[0.03] hover:border-white/20 hover:bg-white/[0.06]'
                     }`}
                   >
-                    <div className="text-xs font-bold uppercase tracking-wider text-[#FF6B00]">
+                    <div className="text-xs font-bold uppercase tracking-wider text-purple-300">
                       {card.label}
                     </div>
-                    <div className="mt-1 font-display text-sm font-bold text-zinc-900">
+                    <div className="mt-1 font-display text-sm font-bold text-white">
                       {card.headline}
                     </div>
                   </button>

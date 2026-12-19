@@ -602,6 +602,74 @@ export function createApiHttpServer(db: QueryableDb, config: ServerConfig): Serv
         return;
       }
 
+      if (method === 'POST' && path === '/api/contact') {
+        const body = await readJsonBody<{
+          name?: string;
+          email?: string;
+          subject?: string;
+          message?: string;
+          website?: string;
+        }>(req);
+        if (!body) {
+          writeJson(req, res, config, { error: 'Invalid request payload.' }, 400);
+          return;
+        }
+        if (body.website) {
+          writeJson(req, res, config, { error: 'Spam detected.' }, 400);
+          return;
+        }
+
+        const name = sanitizeText(body.name, 60);
+        const email = sanitizeText(body.email, 160);
+        const subject = sanitizeText(body.subject, 120);
+        const message = sanitizeText(body.message, 1500);
+
+        if (name.length < 2) {
+          writeJson(req, res, config, { error: 'Please enter your name (at least 2 characters).' }, 400);
+          return;
+        }
+        if (!email || !isValidEmail(email)) {
+          writeJson(req, res, config, { error: 'Please enter a valid email address.' }, 400);
+          return;
+        }
+        if (subject.length < 3) {
+          writeJson(req, res, config, { error: 'Please enter a short subject.' }, 400);
+          return;
+        }
+        if (message.length < 10) {
+          writeJson(req, res, config, { error: 'Message must be at least 10 characters.' }, 400);
+          return;
+        }
+
+        const ipHash = hashClientIp(req, salt);
+        const allowed = await checkRateLimit(db, `contact:${ipHash}`, 5, 3600);
+        if (!allowed) {
+          writeJson(
+            req,
+            res,
+            config,
+            { error: 'Too many messages sent. Please wait before trying again.' },
+            429,
+          );
+          return;
+        }
+
+        await db.query(
+          `INSERT INTO contact_messages (name, email, subject, message, ip_hash)
+           VALUES ($1, $2, $3, $4, $5)`,
+          [name, email, subject, message, ipHash],
+        );
+
+        writeJson(
+          req,
+          res,
+          config,
+          { ok: true, message: 'Message received. Niranjan will review it shortly.' },
+          201,
+        );
+        return;
+      }
+
       // ---- Admin Endpoints ----
       if (method === 'POST' && path === '/api/admin/login') {
         if (
@@ -665,6 +733,9 @@ export function createApiHttpServer(db: QueryableDb, config: ServerConfig): Serv
           const featCount = await db.query<{ count: number | string }>(
             'SELECT COUNT(*) AS count FROM feature_requests',
           );
+          const contactCount = await db.query<{ count: number | string }>(
+            'SELECT COUNT(*) AS count FROM contact_messages',
+          );
 
           const avg = Number(revCounts.rows[0]?.average_rating ?? 0);
           writeJson(req, res, config, {
@@ -676,6 +747,7 @@ export function createApiHttpServer(db: QueryableDb, config: ServerConfig): Serv
             averageRating: Number.isFinite(avg) ? Number(avg.toFixed(2)) : 0,
             bugReports: Number(bugCount.rows[0]?.count ?? 0),
             featureRequests: Number(featCount.rows[0]?.count ?? 0),
+            contactMessages: Number(contactCount.rows[0]?.count ?? 0),
           });
           return;
         }
@@ -721,10 +793,30 @@ export function createApiHttpServer(db: QueryableDb, config: ServerConfig): Serv
           const features = await db.query<Record<string, unknown>>(
             'SELECT id, title, description, contact_email, status, created_at FROM feature_requests ORDER BY created_at DESC',
           );
+          const messages = await db.query<Record<string, unknown>>(
+            'SELECT id, name, email, subject, message, status, created_at FROM contact_messages ORDER BY created_at DESC',
+          );
           writeJson(req, res, config, {
             bugs: bugs.rows.map((r) => ({ ...r, id: Number(r.id) })),
             features: features.rows.map((r) => ({ ...r, id: Number(r.id) })),
+            messages: messages.rows.map((r) => ({ ...r, id: Number(r.id) })),
           });
+          return;
+        }
+
+        const contactMatch = path.match(/^\/api\/admin\/contact\/(\d+)$/);
+        if (method === 'PATCH' && contactMatch) {
+          const id = Number(contactMatch[1]);
+          const body = await readJsonBody<{ status?: string }>(req);
+          if (!body?.status || !['unread', 'replied', 'archived'].includes(body.status)) {
+            writeJson(req, res, config, { error: 'Invalid contact message status.' }, 400);
+            return;
+          }
+          await db.query(`UPDATE contact_messages SET status = $1, updated_at = NOW() WHERE id = $2`, [
+            body.status,
+            id,
+          ]);
+          writeJson(req, res, config, { ok: true });
           return;
         }
 

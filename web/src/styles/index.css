@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --cascade-bg: #fff8f3;
-  --cascade-surface: rgba(255, 255, 255, 0.78);
-  --cascade-border: rgba(229, 35, 37, 0.14);
-  --cascade-orange: #ff8a00;
-  --cascade-warm: #ff6b00;
-  --cascade-red: #e52325;
-  --cascade-deep: #d62828;
-  --cascade-ink: #1c1c1e;
-  --cascade-muted: #52525b;
+  --cascade-bg: #09090d;
+  --cascade-surface: #12121a;
+  --cascade-surface-elevated: #181824;
+  --cascade-border: rgba(255, 255, 255, 0.08);
+  --cascade-purple: #8b5cf6;
+  --cascade-purple-deep: #7c3aed;
+  --cascade-lavender: #c4b5fd;
+  --cascade-ink: #f4f4f5;
+  --cascade-muted: #a1a1aa;
 }
 
 html {
@@ -17,16 +17,16 @@ html {
   font-family: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background-color: var(--cascade-bg);
   color: var(--cascade-ink);
+  color-scheme: dark;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
   background:
-    radial-gradient(circle at 8% 8%, rgba(255, 173, 104, 0.34), transparent 42%),
-    radial-gradient(circle at 92% 18%, rgba(255, 101, 85, 0.22), transparent 38%),
-    radial-gradient(circle at 50% 90%, rgba(255, 149, 0, 0.14), transparent 48%),
-    #fff8f3;
+    radial-gradient(circle at 12% 8%, rgba(139, 92, 246, 0.14), transparent 38%),
+    radial-gradient(circle at 88% 18%, rgba(109, 40, 217, 0.10), transparent 36%),
+    #09090d;
   color: var(--cascade-ink);
   -webkit-font-smoothing: antialiased;
 }
@@ -35,33 +35,29 @@ body {
   font-family: 'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif;
 }
 
-.glass-panel {
-  background: rgba(255, 255, 255, 0.74);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.75);
-  box-shadow:
-    0 14px 40px -18px rgba(214, 40, 40, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+.surface-card {
+  background: linear-gradient(180deg, rgba(24, 24, 34, 0.92) 0%, rgba(17, 17, 24, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 44px -24px rgba(0, 0, 0, 0.85);
 }
 
 .cascade-gradient-text {
-  background: linear-gradient(110deg, #e52325 0%, #ff6b00 52%, #ff9500 100%);
+  background: linear-gradient(110deg, #ffffff 0%, #ddd6fe 52%, #a78bfa 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
 .cascade-btn-primary {
-  background: linear-gradient(120deg, #e52325 0%, #ff6b00 55%, #ff9500 100%);
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
   color: #ffffff;
-  box-shadow: 0 12px 26px -8px rgba(229, 35, 37, 0.45);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+  box-shadow: 0 12px 26px -10px rgba(124, 58, 237, 0.65);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
 }
 
 .cascade-btn-primary:hover {
   transform: translateY(-1px);
-  box-shadow: 0 16px 30px -8px rgba(229, 35, 37, 0.54);
+  box-shadow: 0 16px 32px -10px rgba(139, 92, 246, 0.8);
 }
 
 @keyframes waveBounce {
@@ -75,7 +71,7 @@ body {
 
 .animate-wave-bar {
   transform-origin: center;
-  animation: waveBounce 1.4s ease-in-out infinite;
+  animation: waveBounce 1.5s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

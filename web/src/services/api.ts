@@ -39,6 +39,7 @@ export interface AdminOverview {
   averageRating: number;
   bugReports: number;
   featureRequests: number;
+  contactMessages: number;
 }
 
 export interface BugReportItem {
@@ -58,6 +59,16 @@ export interface FeatureRequestItem {
   description: string;
   contact_email: string | null;
   status: 'submitted' | 'planned' | 'in_development' | 'released' | 'declined';
+  created_at: string;
+}
+
+export interface ContactMessageItem {
+  id: number;
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+  status: 'unread' | 'replied' | 'archived';
   created_at: string;
 }
 
@@ -83,7 +94,7 @@ export async function fetchReleases(): Promise<{ releases: ReleaseRecord[]; live
       return { releases: res.releases, liveFromApi: true };
     }
   } catch {
-    // Fallback to verified release manifest when running without live Workers API
+    // Fallback to verified release manifest when running without live API server
   }
   return { releases: VERIFIED_RELEASES, liveFromApi: false };
 }
@@ -104,6 +115,7 @@ export async function trackDownloadEvent(
   try {
     return await apiFetch('/downloads/track', {
       method: 'POST',
+      keepalive: true,
       body: JSON.stringify({ version, eventType }),
     });
   } catch {
@@ -177,6 +189,19 @@ export async function submitFeatureRequest(payload: {
   });
 }
 
+export async function submitContactMessage(payload: {
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+  website?: string;
+}): Promise<{ message: string }> {
+  return apiFetch('/contact', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function adminLogin(password: string): Promise<string> {
   const res = await apiFetch<{ token: string }>('/admin/login', {
     method: 'POST',
@@ -219,9 +244,11 @@ export async function deleteReview(token: string, id: number): Promise<void> {
   });
 }
 
-export async function fetchAdminFeedback(
-  token: string,
-): Promise<{ bugs: BugReportItem[]; features: FeatureRequestItem[] }> {
+export async function fetchAdminFeedback(token: string): Promise<{
+  bugs: BugReportItem[];
+  features: FeatureRequestItem[];
+  messages: ContactMessageItem[];
+}> {
   return apiFetch('/admin/feedback', { headers: adminHeaders(token) });
 }
 
@@ -243,6 +270,18 @@ export async function updateFeatureStatus(
   status: FeatureRequestItem['status'],
 ): Promise<void> {
   await apiFetch(`/admin/features/${id}`, {
+    method: 'PATCH',
+    headers: adminHeaders(token),
+    body: JSON.stringify({ status }),
+  });
+}
+
+export async function updateContactStatus(
+  token: string,
+  id: number,
+  status: ContactMessageItem['status'],
+): Promise<void> {
+  await apiFetch(`/admin/contact/${id}`, {
     method: 'PATCH',
     headers: adminHeaders(token),
     body: JSON.stringify({ status }),

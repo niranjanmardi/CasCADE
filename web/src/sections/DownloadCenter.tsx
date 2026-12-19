@@ -10,7 +10,7 @@ import {
 import { useEffect, useState } from 'react';
 import { GlassCard } from '@/components/GlassCard';
 import { QrCodeCard } from '@/components/QrCodeCard';
-import type { ReleaseRecord } from '@/data/releasesFallback';
+import { VERIFIED_RELEASES, type ReleaseRecord } from '@/data/releasesFallback';
 import { SITE_CONFIG } from '@/data/siteConfig';
 import {
   fetchDownloadStats,
@@ -27,7 +27,7 @@ import {
 } from '@/utils/share';
 
 export function DownloadCenter() {
-  const [releases, setReleases] = useState<ReleaseRecord[]>([]);
+  const [releases, setReleases] = useState<ReleaseRecord[]>(VERIFIED_RELEASES);
   const [stats, setStats] = useState<DownloadStats>({
     totalClicks: 0,
     totalDownloads: 0,
@@ -35,7 +35,6 @@ export function DownloadCenter() {
     liveFromApi: false,
   });
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [downloadingVersion, setDownloadingVersion] = useState<string | null>(null);
   const [shareNote, setShareNote] = useState<string | null>(null);
 
   useEffect(() => {
@@ -54,20 +53,19 @@ export function DownloadCenter() {
     }
   }
 
-  async function handleDownload(release: ReleaseRecord) {
-    setDownloadingVersion(release.version);
-    await trackDownloadEvent(release.version, 'click');
-    const tracked = await trackDownloadEvent(release.version, 'success');
-    if (tracked && typeof tracked.totalDownloads === 'number') {
-      setStats((prev) => ({
-        ...prev,
-        totalClicks: tracked.totalClicks ?? prev.totalClicks,
-        totalDownloads: tracked.totalDownloads ?? prev.totalDownloads,
-        liveFromApi: true,
-      }));
-    }
-    setDownloadingVersion(null);
+  function handleDownload(release: ReleaseRecord) {
+    // Open synchronously inside the user gesture so browser pop-up blockers do not block downloads.
     window.open(release.apk_url, '_blank', 'noopener,noreferrer');
+    void trackDownloadEvent(release.version, 'click').then((tracked) => {
+      if (tracked && typeof tracked.totalClicks === 'number') {
+        setStats((prev) => ({
+          ...prev,
+          totalClicks: tracked.totalClicks ?? prev.totalClicks + 1,
+          totalDownloads: tracked.totalDownloads ?? prev.totalDownloads,
+          liveFromApi: true,
+        }));
+      }
+    });
   }
 
   async function handleNativeShare() {
@@ -80,117 +78,112 @@ export function DownloadCenter() {
     setTimeout(() => setShareNote(null), 2400);
   }
 
-  if (!latest) return null;
-
   const verifyCmds = checksumVerifyCommands(latest.apk_filename);
 
   return (
     <section id="download" className="px-4 py-16 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl space-y-10">
+      <div className="mx-auto max-w-7xl space-y-8">
         <div className="max-w-2xl space-y-3">
-          <span className="text-xs font-bold uppercase tracking-widest text-[#E52325]">
-            Official APK Download Center
+          <span className="text-xs font-bold uppercase tracking-widest text-purple-400">
+            Official APK Download
           </span>
-          <h2 className="font-display text-3xl font-extrabold tracking-tight text-zinc-950 sm:text-4xl">
-            Get the verified signed CasCade Android APK
+          <h2 className="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+            Download CasCade for Android
           </h2>
-          <p className="text-sm text-zinc-600 sm:text-base">
-            Hosted cleanly outside source control via official Release assets with SHA-256 verification.
+          <p className="text-sm text-zinc-400 sm:text-base">
+            Signed ARM64 release APK hosted cleanly via GitHub Releases with verifiable SHA-256 checksums.
           </p>
         </div>
 
         <GlassCard className="p-6 sm:p-10">
           <div className="grid items-start gap-10 lg:grid-cols-12">
             <div className="space-y-6 lg:col-span-8">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="rounded-full bg-gradient-to-r from-[#E52325] to-[#FF8A00] px-3.5 py-1 text-xs font-bold text-white">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="rounded-full bg-purple-600 px-3.5 py-1 text-xs font-bold text-white">
                   Latest v{latest.version} (Code {latest.version_code})
                 </span>
-                <span className="rounded-full border border-orange-200 bg-white px-3 py-1 text-xs font-semibold text-zinc-700">
+                <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-semibold text-zinc-300">
                   {latest.platform} &bull; {latest.architecture}
                 </span>
-                <span className="rounded-full border border-orange-200 bg-white px-3 py-1 text-xs font-semibold text-zinc-700">
-                  Package: <code>{latest.package_name}</code>
+                <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-semibold text-zinc-300">
+                  <code>{latest.package_name}</code>
                 </span>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-3">
-                <div className="rounded-2xl border border-orange-200/70 bg-white/85 p-4">
-                  <div className="text-xs font-medium text-zinc-500">APK File Size</div>
-                  <div className="mt-1 text-sm font-bold text-zinc-900">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                  <div className="text-xs font-medium text-zinc-400">APK File Size</div>
+                  <div className="mt-1 text-sm font-bold text-white">
                     {formatFileSize(latest.file_size_bytes)}
                   </div>
                 </div>
-                <div className="rounded-2xl border border-orange-200/70 bg-white/85 p-4">
-                  <div className="text-xs font-medium text-zinc-500">Release Date</div>
-                  <div className="mt-1 text-sm font-bold text-zinc-900">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                  <div className="text-xs font-medium text-zinc-400">Release Date</div>
+                  <div className="mt-1 text-sm font-bold text-white">
                     {formatShortDate(latest.release_date)}
                   </div>
                 </div>
-                <div className="rounded-2xl border border-orange-200/70 bg-white/85 p-4">
-                  <div className="text-xs font-medium text-zinc-500">Recorded Downloads</div>
-                  <div className="mt-1 text-sm font-bold text-zinc-900">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                  <div className="text-xs font-medium text-zinc-400">Download Events</div>
+                  <div className="mt-1 text-sm font-bold text-white">
                     {stats.liveFromApi
-                      ? `${stats.totalDownloads.toLocaleString()} downloads (${stats.totalClicks.toLocaleString()} clicks)`
-                      : 'Awaiting live D1 stats'}
+                      ? `${stats.totalClicks.toLocaleString()} recorded`
+                      : 'Live once API connected'}
                   </div>
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-orange-200/80 bg-white/85 p-4 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-800">
-                    <ShieldCheck className="h-4 w-4 text-[#E52325]" />
+              <div className="space-y-2 rounded-2xl border border-white/10 bg-black/35 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-200">
+                    <ShieldCheck className="h-4 w-4 text-purple-400" />
                     SHA-256 Checksum ({latest.apk_filename})
                   </span>
                   <button
                     type="button"
                     onClick={() => handleCopy('sha', latest.sha256_checksum)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-orange-50 px-2.5 py-1 text-xs font-semibold text-[#D62828] hover:bg-orange-100"
+                    className="inline-flex items-center gap-1 rounded-lg border border-purple-500/30 bg-purple-500/15 px-2.5 py-1 text-xs font-semibold text-purple-200 hover:bg-purple-500/25"
                   >
                     {copiedKey === 'sha' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                     {copiedKey === 'sha' ? 'Copied' : 'Copy SHA-256'}
                   </button>
                 </div>
-                <code className="block break-all rounded-xl bg-zinc-950 px-3 py-2 text-xs text-orange-200">
+                <code className="block break-all rounded-xl bg-black/70 px-3 py-2 text-xs text-purple-200">
                   {latest.sha256_checksum}
                 </code>
-                <p className="text-xs text-zinc-600">
-                  Verify locally: <code>{verifyCmds.powershell}</code> (Windows) or <code>{verifyCmds.unix}</code> (macOS/Linux).
+                <p className="text-xs text-zinc-400">
+                  Verify: <code className="text-zinc-300">{verifyCmds.powershell}</code> or{' '}
+                  <code className="text-zinc-300">{verifyCmds.unix}</code>
                 </p>
-              </div>
-
-              <div className="space-y-2">
-                <h3 className="text-sm font-bold text-zinc-900">Release Highlights</h3>
-                <p className="text-sm leading-relaxed text-zinc-600">{latest.release_notes}</p>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => handleDownload(latest)}
-                  disabled={downloadingVersion === latest.version}
                   className="cascade-btn-primary inline-flex items-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-bold sm:text-base"
                 >
                   <Download className="h-5 w-5" />
-                  {downloadingVersion === latest.version
-                    ? 'Preparing APK...'
-                    : `Download CasCade v${latest.version} APK`}
+                  Download CasCade v{latest.version} APK
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleCopy('apkUrl', latest.apk_url)}
-                  className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-white px-5 py-3 text-sm font-semibold text-zinc-800 hover:bg-orange-50"
+                  className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-5 py-3 text-sm font-semibold text-zinc-200 hover:bg-white/10"
                 >
-                  {copiedKey === 'apkUrl' ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+                  {copiedKey === 'apkUrl' ? (
+                    <Check className="h-4 w-4 text-emerald-400" />
+                  ) : (
+                    <Copy className="h-4 w-4" />
+                  )}
                   {copiedKey === 'apkUrl' ? 'Link Copied' : 'Copy APK Link'}
                 </button>
 
                 <button
                   type="button"
                   onClick={handleNativeShare}
-                  className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-white px-4 py-3 text-sm font-semibold text-zinc-800 hover:bg-orange-50"
+                  className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-3 text-sm font-semibold text-zinc-200 hover:bg-white/10"
                 >
                   <Share2 className="h-4 w-4" />
                   Share
@@ -200,7 +193,7 @@ export function DownloadCenter() {
                   href={getWhatsAppShareUrl(SITE_CONFIG.siteUrl)}
                   target="_blank"
                   rel="noreferrer"
-                  className="rounded-full border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                  className="rounded-full border border-white/10 bg-white/5 px-4 py-3 text-xs font-semibold text-zinc-300 hover:border-purple-400/40 hover:text-white"
                 >
                   WhatsApp
                 </a>
@@ -208,28 +201,28 @@ export function DownloadCenter() {
                   href={getTelegramShareUrl(SITE_CONFIG.siteUrl)}
                   target="_blank"
                   rel="noreferrer"
-                  className="rounded-full border border-sky-200 bg-sky-50/80 px-4 py-3 text-xs font-bold text-sky-800 hover:bg-sky-100"
+                  className="rounded-full border border-white/10 bg-white/5 px-4 py-3 text-xs font-semibold text-zinc-300 hover:border-purple-400/40 hover:text-white"
                 >
                   Telegram
                 </a>
               </div>
 
-              {shareNote ? <p className="text-xs font-semibold text-emerald-700">{shareNote}</p> : null}
+              {shareNote ? <p className="text-xs font-semibold text-emerald-400">{shareNote}</p> : null}
             </div>
 
-            <div className="flex flex-col items-center gap-5 rounded-3xl border border-orange-200/70 bg-white/80 p-6 lg:col-span-4">
+            <div className="flex flex-col items-center gap-5 rounded-2xl border border-white/10 bg-black/30 p-6 lg:col-span-4">
               <QrCodeCard url={latest.apk_url} label={`Scan to download v${latest.version}`} />
 
-              <div className="w-full space-y-2 border-t border-orange-200/60 pt-4 text-xs text-zinc-600">
-                <div className="flex items-center gap-2 font-bold text-zinc-900">
-                  <Smartphone className="h-4 w-4 text-[#E52325]" />
-                  Quick Installation Guide
+              <div className="w-full space-y-2 border-t border-white/10 pt-4 text-xs text-zinc-400">
+                <div className="flex items-center gap-2 font-bold text-white">
+                  <Smartphone className="h-4 w-4 text-purple-400" />
+                  Install Steps
                 </div>
                 <ol className="list-inside list-decimal space-y-1.5 leading-relaxed">
-                  <li>Download <code>{latest.apk_filename}</code> on Android.</li>
-                  <li>Open the APK from your notifications or Files app.</li>
+                  <li>Download <code className="text-zinc-200">{latest.apk_filename}</code> on Android.</li>
+                  <li>Open the APK from Notifications or Files.</li>
                   <li>Allow &ldquo;Install unknown apps&rdquo; if prompted.</li>
-                  <li>Tap Install and enjoy personalized onboarding.</li>
+                  <li>Tap Install and finish onboarding.</li>
                 </ol>
               </div>
             </div>
@@ -239,35 +232,33 @@ export function DownloadCenter() {
         {previous.length > 0 ? (
           <GlassCard className="p-6">
             <div className="mb-4 flex items-center gap-2">
-              <History className="h-5 w-5 text-[#E52325]" />
-              <h3 className="font-display text-lg font-bold text-zinc-900">
-                Release History &amp; Previous Versions
-              </h3>
+              <History className="h-5 w-5 text-purple-400" />
+              <h3 className="font-display text-lg font-bold text-white">Previous Releases</h3>
             </div>
-            <div className="divide-y divide-orange-200/50">
+            <div className="divide-y divide-white/10">
               {previous.map((rel) => (
                 <div
                   key={rel.version}
                   className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
                 >
                   <div className="space-y-1">
-                    <div className="flex items-center gap-2.5">
-                      <span className="font-display text-sm font-bold text-zinc-900">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="font-display text-sm font-bold text-white">
                         CasCade v{rel.version}
                       </span>
-                      <span className="text-xs text-zinc-500">
+                      <span className="text-xs text-zinc-400">
                         Code {rel.version_code} &bull; {formatShortDate(rel.release_date)} &bull;{' '}
                         {formatFileSize(rel.file_size_bytes)}
                       </span>
                     </div>
-                    <p className="text-xs text-zinc-600">{rel.release_notes}</p>
+                    <p className="text-xs text-zinc-400">{rel.release_notes}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleDownload(rel)}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-orange-200 bg-white px-4 py-2 text-xs font-bold text-zinc-800 hover:bg-orange-50"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-bold text-zinc-200 hover:border-purple-400/50 hover:text-white"
                   >
-                    <Download className="h-3.5 w-3.5 text-[#E52325]" />
+                    <Download className="h-3.5 w-3.5 text-purple-400" />
                     APK
                   </button>
                 </div>

@@ -1427,11 +1427,12 @@ private fun ISAISambavamApp(
     val searchListState = rememberLazyListState()
     val artistsListState = rememberLazyListState()
     val videosListState = rememberLazyListState()
-    val currentListState = when (selectedTab) {
-        TAB_HOME -> homeListState
-        TAB_EXPLORE -> if (selectedMoodGenre == null) exploreListState else moodGenreListState
-        TAB_ARTISTS -> artistsListState
-        TAB_VIDEOS -> videosListState
+    val currentListState = when {
+        route == AppRoute.Search && detail == null && selectedMoodGenre == null -> searchListState
+        selectedTab == TAB_HOME -> homeListState
+        selectedTab == TAB_EXPLORE -> if (selectedMoodGenre == null) exploreListState else moodGenreListState
+        TAB_ARTISTS == selectedTab -> artistsListState
+        TAB_VIDEOS == selectedTab -> videosListState
         else -> libraryListState
     }
 
@@ -6478,7 +6479,7 @@ private fun OnboardingAndWrappedOverlays(
         BackHandler { onCloseEditArtists() }
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = Color(0xFFFFF8F3),
+            color = MaterialTheme.colorScheme.background,
         ) {
             Box(
                 modifier = Modifier

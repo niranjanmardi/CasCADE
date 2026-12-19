@@ -1,5 +1,6 @@
+import { useEffect } from 'react';
+import { useLocation } from 'react-router';
 import { MainLayout } from '@/layouts/MainLayout';
-import { AboutSection } from '@/sections/AboutSection';
 import { DeveloperFaqSection } from '@/sections/DeveloperFaqSection';
 import { DownloadCenter } from '@/sections/DownloadCenter';
 import { FeaturesShowcase } from '@/sections/FeaturesShowcase';
@@ -10,17 +11,27 @@ import { ScreenshotGallery } from '@/sections/ScreenshotGallery';
 import { WhatsNewRoadmap } from '@/sections/WhatsNewRoadmap';
 
 export function HomePage() {
+  const { hash } = useLocation();
+
+  useEffect(() => {
+    if (!hash) return;
+    const id = hash.slice(1);
+    const target = document.getElementById(id);
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [hash]);
+
   return (
     <MainLayout>
       <HeroSection />
-      <AboutSection />
       <FeaturesShowcase />
       <ScreenshotGallery />
-      <DownloadCenter />
       <WhatsNewRoadmap />
+      <DownloadCenter />
       <ReviewsSection />
-      <FeedbackSection />
       <DeveloperFaqSection />
+      <FeedbackSection />
     </MainLayout>
   );
 }

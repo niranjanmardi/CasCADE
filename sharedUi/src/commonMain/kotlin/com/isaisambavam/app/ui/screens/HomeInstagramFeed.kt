@@ -1173,11 +1173,12 @@ private fun BentoCircularArtistsStrip(
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(horizontal = 4.dp),
         )
+        val displayed = artists.take(4)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            artists.take(4).forEach { ref ->
+            displayed.forEach { ref ->
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -1219,6 +1220,9 @@ private fun BentoCircularArtistsStrip(
                         textAlign = TextAlign.Center,
                     )
                 }
+            }
+            repeat((4 - displayed.size).coerceAtLeast(0)) {
+                Spacer(Modifier.weight(1f))
             }
         }
     }
