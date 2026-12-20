@@ -1,13 +1,12 @@
 # CasCade Real App Screenshots
 
-Place your authentic Android device screenshots of CasCade v1.5.0 in this folder using the exact filenames below so the interactive Screenshot Gallery displays them automatically with lazy loading and full-screen preview:
+Verified authentic Android screenshots captured from **CasCade v1.5.0** and displayed across the official website and README:
 
-- `splash.png` — Animated CasCade Splash Screen
-- `startup.png` — Personalized Startup Animation (Name, Music Age, Artists, Languages)
-- `home.png` — Dynamic Bento Music Home Feed
+- `home.png` — Dynamic Bento Music Home Feed (Signature Light Theme + Liquid Glass)
+- `home_playing.png` — Home Feed with Frosted Liquid Glass Mini-Player
+- `artists.png` — Personalized Artists Tab
 - `explore.png` — Explore, Moods & Genres
-- `artists.png` — Dedicated Artists Tab
 - `videos.png` — Dedicated Music Videos Tab
-- `library.png` — Saved Songs, Playlists & Downloads
-- `settings.png` — Settings & Signature Theme
-- `wrapped.png` — CasCade Wrapped & Music Age
+- `library.png` — Library, Downloads & Local Music
+- `settings.png` — Settings & Appearance
+- `startup.png` — First-Time Animated Onboarding Welcome

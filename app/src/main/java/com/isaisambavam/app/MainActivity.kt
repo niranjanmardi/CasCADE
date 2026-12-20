@@ -626,6 +626,274 @@ class MainActivity : AppCompatActivity() {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+private class AppScrollStates(
+    val homeListState: LazyListState,
+    val exploreListState: LazyListState,
+    val moodGenreListState: LazyListState,
+    val libraryListState: LazyListState,
+    val historyListState: LazyListState,
+    val libraryShowAllGridState: androidx.compose.foundation.lazy.grid.LazyGridState,
+    val moodsGridState: androidx.compose.foundation.lazy.grid.LazyGridState,
+    val searchListState: LazyListState,
+    val artistsListState: LazyListState,
+    val videosListState: LazyListState,
+    val homePull: androidx.compose.material3.pulltorefresh.PullToRefreshState,
+    val explorePull: androidx.compose.material3.pulltorefresh.PullToRefreshState,
+    val libraryPull: androidx.compose.material3.pulltorefresh.PullToRefreshState,
+    val artistsPull: androidx.compose.material3.pulltorefresh.PullToRefreshState,
+    val videosPull: androidx.compose.material3.pulltorefresh.PullToRefreshState,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun rememberAppScrollStates(): AppScrollStates {
+    val homeListState = rememberLazyListState()
+    val exploreListState = rememberLazyListState()
+    val moodGenreListState = rememberLazyListState()
+    val libraryListState = rememberLazyListState()
+    val historyListState = rememberLazyListState()
+    val libraryShowAllGridState = rememberLazyGridState()
+    val moodsGridState = rememberLazyGridState()
+    val searchListState = rememberLazyListState()
+    val artistsListState = rememberLazyListState()
+    val videosListState = rememberLazyListState()
+    val homePull = rememberPullToRefreshState()
+    val explorePull = rememberPullToRefreshState()
+    val libraryPull = rememberPullToRefreshState()
+    val artistsPull = rememberPullToRefreshState()
+    val videosPull = rememberPullToRefreshState()
+    return remember(
+        homeListState,
+        exploreListState,
+        moodGenreListState,
+        libraryListState,
+        historyListState,
+        libraryShowAllGridState,
+        moodsGridState,
+        searchListState,
+        artistsListState,
+        videosListState,
+        homePull,
+        explorePull,
+        libraryPull,
+        artistsPull,
+        videosPull,
+    ) {
+        AppScrollStates(
+            homeListState = homeListState,
+            exploreListState = exploreListState,
+            moodGenreListState = moodGenreListState,
+            libraryListState = libraryListState,
+            historyListState = historyListState,
+            libraryShowAllGridState = libraryShowAllGridState,
+            moodsGridState = moodsGridState,
+            searchListState = searchListState,
+            artistsListState = artistsListState,
+            videosListState = videosListState,
+            homePull = homePull,
+            explorePull = explorePull,
+            libraryPull = libraryPull,
+            artistsPull = artistsPull,
+            videosPull = videosPull,
+        )
+    }
+}
+
+private object ActiveMediaControllerHolder {
+    val flow = kotlinx.coroutines.flow.MutableStateFlow<androidx.media3.session.MediaController?>(null)
+}
+
+private suspend fun awaitMediaController(
+    context: Context,
+    timeoutMs: Long = 2_500L,
+): androidx.media3.session.MediaController? {
+    ActiveMediaControllerHolder.flow.value?.let { return it }
+    val deadline = android.os.SystemClock.uptimeMillis() + timeoutMs
+    while (android.os.SystemClock.uptimeMillis() < deadline) {
+        kotlinx.coroutines.delay(50)
+        ActiveMediaControllerHolder.flow.value?.let { return it }
+    }
+    Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
+    return null
+}
+
+private suspend fun insertIntoUserQueue(
+    context: Context,
+    song: Song,
+    isNext: Boolean,
+    queueLabel: String,
+    playerQueue: List<Song>,
+    showQueueNotice: (String) -> Unit,
+) {
+    val ctrl = awaitMediaController(context) ?: return
+    if (ListenTogether.state.value.inParty) {
+        val upcoming = (ctrl.mediaItemCount - (ctrl.currentMediaItemIndex + 1)).coerceAtLeast(0)
+        if (upcoming >= 25) {
+            showQueueNotice(context.getString(R.string.party_queue_full, 25))
+            return
+        }
+    }
+    val current = ctrl.currentMediaItem?.toSong()
+    val timeline = playerQueue.takeIf { q -> q.size == ctrl.mediaItemCount }
+        ?: (0 until ctrl.mediaItemCount).map { idx -> ctrl.getMediaItemAt(idx).toSong() }
+    val at = QueueCoordinator.findUserQueueInsertionIndex(
+        timeline = timeline,
+        currentIndex = ctrl.currentMediaItemIndex,
+        isNext = isNext,
+    )
+    val queued = song.copy(
+        radioName = current?.radioName,
+        playbackSource = current?.playbackSource ?: queueLabel,
+        playbackSourceType = current?.playbackSourceType ?: PlaybackSourceType.QUEUE,
+        playbackSourceId = current?.playbackSourceId,
+    ).asQueueEntry(QueueTier.USER_QUEUE)
+    ctrl.addMediaItem(at, queued.toMediaItem())
+    showQueueNotice(
+        context.getString(if (isNext) R.string.song_will_play_next else R.string.song_added_to_queue),
+    )
+}
+
+private suspend fun executePlayFrom(
+    context: Context,
+    playerQueue: List<Song>,
+    songs: List<Song>,
+    index: Int,
+    source: QueueSource,
+    boundedContext: Boolean,
+    continuationToken: String?,
+) {
+    val c = awaitMediaController(context) ?: return
+    val currentTimeline = playerQueue.takeIf { it.size == c.mediaItemCount }
+        ?: (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
+    val currentIndex = c.currentMediaItemIndex
+
+    if (ListenTogether.state.value.inParty) {
+        val selectedSong = songs.getOrNull(index) ?: return
+        val party = ListenTogether.state.value
+        val partyQueue = party.queue.items
+        val partyIndex = partyQueueIndexOf(party.queue, party.playback, party.playback.track?.videoId)
+        val upcomingPartyTracks = if (partyIndex >= 0) {
+            partyQueue.drop(partyIndex + 1)
+        } else {
+            emptyList()
+        }
+        val timeline = QueueCoordinator.buildPartyPlaybackQueue(
+            tappedSong = selectedSong,
+            source = source,
+            upcomingPartyTracks = upcomingPartyTracks,
+        )
+        c.playSongs(timeline, 0)
+    } else {
+        val bounded = boundedContext || songs.size > BoundedQueuePlanner.MAX_PHYSICAL_CONTEXT
+        if (bounded && !CastController.state.value.casting) {
+            c.playBoundedContext(songs, index, source, continuationToken)
+        } else {
+            val result = QueueCoordinator.buildContextQueue(
+                currentTimeline = currentTimeline,
+                currentIndex = currentIndex,
+                newContextSongs = songs,
+                selectedIndex = index,
+                contextSource = source,
+            )
+            c.playSongs(result.timeline, result.startIndex)
+        }
+    }
+}
+
+private suspend fun executeOpenTopPick(
+    context: Context,
+    pick: TopPick,
+    label: String,
+    request: Int,
+    isCurrentRequest: (Int) -> Boolean,
+    clearRadioSeed: () -> Unit,
+) {
+    val songs = TopPicks.queue(pick).getOrNull().orEmpty()
+    if (!isCurrentRequest(request)) return
+    val activeController = awaitMediaController(context) ?: return
+    if (songs.isEmpty()) {
+        Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
+        return
+    }
+    val sourceId = pick.watch?.playlistId ?: pick.mood?.name
+    val station = songs.map {
+        it.copy(
+            radioName = label,
+            playbackSource = label,
+            playbackSourceType = PlaybackSourceType.HOME,
+            playbackSourceId = sourceId,
+        )
+    }
+    clearRadioSeed()
+    activeController.beginRadioQueue()
+    activeController.playSongs(station, 0)
+    activeController.commitRadioQueue()
+}
+
+private suspend fun executeStartRadio(
+    context: Context,
+    song: Song,
+    request: Int,
+    originalManualQueue: List<String>?,
+    isCurrentRequest: (Int) -> Boolean,
+    onActiveRadioSeed: (Pair<String, String>?) -> Unit,
+) {
+    val seed = song.copy(
+        radioName = song.title,
+        playbackSource = song.title,
+        playbackSourceType = PlaybackSourceType.SHARED_LINK,
+        playbackSourceId = song.videoId,
+    )
+    val related = loadAutoplayTracks(
+        existing = listOf(seed),
+        seedSong = seed,
+        limit = INITIAL_RADIO_TRACKS,
+    ).getOrElse {
+        if (isCurrentRequest(request)) {
+            Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
+        }
+        return
+    }
+    if (related.isEmpty()) {
+        if (isCurrentRequest(request)) {
+            Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
+        }
+        return
+    }
+    val activeController = awaitMediaController(context) ?: return
+    val activeManualQueue = (0 until activeController.mediaItemCount)
+        .map { activeController.getMediaItemAt(it) }
+        .filterNot { it.fromAutoplay }
+        .map { it.mediaId }
+    if (!isCurrentRequest(request) ||
+        (originalManualQueue != null && activeManualQueue != originalManualQueue)
+    ) {
+        return
+    }
+    activeController.beginRadioQueue()
+    val currentIndex = activeController.currentMediaItemIndex
+    val currentItem = activeController.currentMediaItem
+    if (currentIndex >= 0 && currentItem?.mediaId == song.videoId) {
+        activeController.addMediaItems(currentIndex + 1, related.map { it.toMediaItem() })
+        val oldTail = currentIndex + 1 + related.size
+        if (oldTail < activeController.mediaItemCount) {
+            activeController.removeMediaItems(oldTail, activeController.mediaItemCount)
+        }
+        if (currentIndex > 0) activeController.removeMediaItems(0, currentIndex)
+        onActiveRadioSeed(song.videoId to song.title)
+    } else {
+        onActiveRadioSeed(null)
+        activeController.playSongs(listOf(seed) + related, 0)
+    }
+    activeController.commitRadioQueue()
+    Toast.makeText(
+        context,
+        context.getString(R.string.radio_started, song.title),
+        Toast.LENGTH_SHORT,
+    ).show()
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ISAISambavamApp(
     darkTheme: Boolean,
@@ -1262,8 +1530,12 @@ private fun ISAISambavamApp(
     val queueUndo by QueueScreenUndo.notice.collectAsStateWithLifecycle()
     // A music video's picture follows this controller's clock — see [MusicVideoEngine].
     DisposableEffect(controller) {
+        ActiveMediaControllerHolder.flow.value = controller
         MusicVideoEngine.attach(controller)
-        onDispose { MusicVideoEngine.attach(null) }
+        onDispose {
+            ActiveMediaControllerHolder.flow.value = null
+            MusicVideoEngine.attach(null)
+        }
     }
     // A resume in a party is performed on the instant the server schedules, not
     // when it was pressed, and nothing about the player moves in between — so
@@ -1389,10 +1661,11 @@ private fun ISAISambavamApp(
         }
     }
 
-    val homeListState = rememberLazyListState()
-    val exploreListState = rememberLazyListState()
-    val moodGenreListState = rememberLazyListState()
-    val libraryListState = rememberLazyListState()
+    val scrollStates = rememberAppScrollStates()
+    val homeListState = scrollStates.homeListState
+    val exploreListState = scrollStates.exploreListState
+    val moodGenreListState = scrollStates.moodGenreListState
+    val libraryListState = scrollStates.libraryListState
     val homePlayCount by PlaybackTracker.registeredPlays.collectAsStateWithLifecycle()
     val nearHomeWrappedBottom by remember {
         derivedStateOf {
@@ -1421,12 +1694,12 @@ private fun ISAISambavamApp(
             }
         }
     }
-    val historyListState = rememberLazyListState()
-    val libraryShowAllGridState = rememberLazyGridState()
-    val moodsGridState = rememberLazyGridState()
-    val searchListState = rememberLazyListState()
-    val artistsListState = rememberLazyListState()
-    val videosListState = rememberLazyListState()
+    val historyListState = scrollStates.historyListState
+    val libraryShowAllGridState = scrollStates.libraryShowAllGridState
+    val moodsGridState = scrollStates.moodsGridState
+    val searchListState = scrollStates.searchListState
+    val artistsListState = scrollStates.artistsListState
+    val videosListState = scrollStates.videosListState
     val currentListState = when {
         route == AppRoute.Search && detail == null && selectedMoodGenre == null -> searchListState
         selectedTab == TAB_HOME -> homeListState
@@ -1438,11 +1711,11 @@ private fun ISAISambavamApp(
 
     // Pull-to-refresh: the drag lives with the feed, but the indicator is the
     // line under the top bar, so the state has to be visible to both.
-    val homePull = rememberPullToRefreshState()
-    val explorePull = rememberPullToRefreshState()
-    val libraryPull = rememberPullToRefreshState()
-    val artistsPull = rememberPullToRefreshState()
-    val videosPull = rememberPullToRefreshState()
+    val homePull = scrollStates.homePull
+    val explorePull = scrollStates.explorePull
+    val libraryPull = scrollStates.libraryPull
+    val artistsPull = scrollStates.artistsPull
+    val videosPull = scrollStates.videosPull
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val currentFeed = when {
         route != null || detail != null -> null
@@ -1756,51 +2029,15 @@ private fun ISAISambavamApp(
         activeRadioSeed = null
         scope.launch {
             if (refusedByHost()) return@launch
-            val c = controller ?: return@launch
-            val currentTimeline = player.queue.takeIf { it.size == c.mediaItemCount }
-                ?: (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
-            val currentIndex = c.currentMediaItemIndex
-
-            if (ListenTogether.state.value.inParty) {
-                val selectedSong = songs.getOrNull(index) ?: return@launch
-                val party = ListenTogether.state.value
-                val partyQueue = party.queue.items
-                val partyIndex = partyQueueIndexOf(party.queue, party.playback, party.playback.track?.videoId)
-                val upcomingPartyTracks = if (partyIndex >= 0) {
-                    partyQueue.drop(partyIndex + 1)
-                } else {
-                    emptyList()
-                }
-                val timeline = QueueCoordinator.buildPartyPlaybackQueue(
-                    tappedSong = selectedSong,
-                    source = source,
-                    upcomingPartyTracks = upcomingPartyTracks,
-                )
-                c.playSongs(timeline, 0)
-            } else {
-                // A Cast session still owns the full queue on the phone so the
-                // receiver can follow its existing queue semantics. The bounded
-                // service path is local-player-only; the service repeats this
-                // guard for commands that race a newly connected receiver.
-                //
-                // Any list too long to fit the window goes this way too, whatever
-                // page it came from: a whole library in the player is a whole
-                // library re-sent to every media controller on each queue edit.
-                val bounded = boundedContext || songs.size > BoundedQueuePlanner.MAX_PHYSICAL_CONTEXT
-                if (bounded && !CastController.state.value.casting) {
-                    c.playBoundedContext(songs, index, source, continuationToken)
-                } else {
-                    val result = QueueCoordinator.buildContextQueue(
-                        currentTimeline = currentTimeline,
-                        currentIndex = currentIndex,
-                        newContextSongs = songs,
-                        selectedIndex = index,
-                        contextSource = source,
-                    )
-                    c.playSongs(result.timeline, result.startIndex)
-                }
-            }
-            // Start playback in the mini-player; the user opens the full view by tapping it.
+            executePlayFrom(
+                context = context,
+                playerQueue = player.queue,
+                songs = songs,
+                index = index,
+                source = source,
+                boundedContext = boundedContext,
+                continuationToken = continuationToken,
+            )
         }
     }
     // Kept for entry points whose rows already carry their origin (notably a
@@ -1848,7 +2085,7 @@ private fun ISAISambavamApp(
         activeRadioSeed = null
         scope.launch {
             if (refusedByHost()) return@launch
-            val c = controller ?: return@launch
+            val c = awaitMediaController(context) ?: return@launch
             val currentTimeline = player.queue.takeIf { it.size == c.mediaItemCount }
                 ?: (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
             val currentIndex = c.currentMediaItemIndex
@@ -1872,78 +2109,23 @@ private fun ISAISambavamApp(
      * replaced in one Media3 operation.
      */
     val startRadio: (Song) -> Unit = { song ->
-        val originalController = controller
-        if (originalController != null && !refusedByHost()) {
+        if (!refusedByHost()) {
             val request = ++playRequestGeneration
-            // Ignore AutoPlay's tail: it may legitimately grow while the
-            // request is in flight and does not mean the listener chose a
-            // different queue. A new album/song queue does.
-            val originalManualQueue = (0 until originalController.mediaItemCount)
-                .map { originalController.getMediaItemAt(it) }
-                .filterNot { it.fromAutoplay }
-                .map { it.mediaId }
-            scope.launch {
-                val seed = song.copy(
-                    radioName = song.title,
-                    playbackSource = song.title,
-                    playbackSourceType = PlaybackSourceType.SHARED_LINK,
-                    playbackSourceId = song.videoId,
-                )
-                val related = loadAutoplayTracks(
-                    existing = listOf(seed),
-                    seedSong = seed,
-                    limit = INITIAL_RADIO_TRACKS,
-                ).getOrElse {
-                    if (request == playRequestGeneration) {
-                        Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
-                    }
-                    return@launch
-                }
-                if (related.isEmpty()) {
-                    if (request == playRequestGeneration) {
-                        Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
-                    }
-                    return@launch
-                }
-                val activeController = controller
-                val activeManualQueue = (0 until activeController.mediaItemCount)
-                    .map { activeController.getMediaItemAt(it) }
+            val originalManualQueue = controller?.let { ctrl ->
+                (0 until ctrl.mediaItemCount)
+                    .map { ctrl.getMediaItemAt(it) }
                     .filterNot { it.fromAutoplay }
                     .map { it.mediaId }
-                if (request != playRequestGeneration || activeManualQueue != originalManualQueue) {
-                    return@launch
-                }
-                // Cancel any armed crossfade/AutoPlay work and erase the old
-                // cold-start snapshot before the visible queue is replaced.
-                activeController.beginRadioQueue()
-                val currentIndex = activeController.currentMediaItemIndex
-                val currentItem = activeController.currentMediaItem
-                if (currentIndex >= 0 && currentItem?.mediaId == song.videoId) {
-                    // Keep the current MediaItem itself untouched. Replacing it,
-                    // even with the same song, reparses the source at position
-                    // zero and audibly stops/restarts the track.
-                    // Station first, old tail after: removing first leaves the
-                    // current track briefly last, and AutoPlay answers that by
-                    // appending this same radio a second time.
-                    activeController.addMediaItems(currentIndex + 1, related.map { it.toMediaItem() })
-                    val oldTail = currentIndex + 1 + related.size
-                    if (oldTail < activeController.mediaItemCount) {
-                        activeController.removeMediaItems(oldTail, activeController.mediaItemCount)
-                    }
-                    if (currentIndex > 0) activeController.removeMediaItems(0, currentIndex)
-                    activeRadioSeed = song.videoId to song.title
-                } else {
-                    activeRadioSeed = null
-                    activeController.playSongs(listOf(seed) + related, 0)
-                }
-                // Make this station — never the queue from before it — what a
-                // fresh process restores, even if it is killed immediately.
-                activeController.commitRadioQueue()
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.radio_started, song.title),
-                    Toast.LENGTH_SHORT,
-                ).show()
+            }
+            scope.launch {
+                executeStartRadio(
+                    context = context,
+                    song = song,
+                    request = request,
+                    originalManualQueue = originalManualQueue,
+                    isCurrentRequest = { it == playRequestGeneration },
+                    onActiveRadioSeed = { activeRadioSeed = it },
+                )
             }
         }
     }
@@ -1965,29 +2147,17 @@ private fun ISAISambavamApp(
                 subtitle = pick.artistName.orEmpty(),
                 thumbnailUrl = pick.images.firstOrNull(),
             )
-        } else if (controller != null && !refusedByHost()) {
+        } else if (!refusedByHost()) {
             val request = ++playRequestGeneration
             scope.launch {
-                val songs = TopPicks.queue(pick).getOrNull().orEmpty()
-                if (request != playRequestGeneration) return@launch
-                val activeController = controller ?: return@launch
-                if (songs.isEmpty()) {
-                    Toast.makeText(context, R.string.couldnt_load_tracks, Toast.LENGTH_SHORT).show()
-                    return@launch
-                }
-                val sourceId = pick.watch?.playlistId ?: pick.mood?.name
-                val station = songs.map {
-                    it.copy(
-                        radioName = label,
-                        playbackSource = label,
-                        playbackSourceType = PlaybackSourceType.HOME,
-                        playbackSourceId = sourceId,
-                    )
-                }
-                activeRadioSeed = null
-                activeController.beginRadioQueue()
-                activeController.playSongs(station, 0)
-                activeController.commitRadioQueue()
+                executeOpenTopPick(
+                    context = context,
+                    pick = pick,
+                    label = label,
+                    request = request,
+                    isCurrentRequest = { it == playRequestGeneration },
+                    clearRadioSeed = { activeRadioSeed = null },
+                )
             }
         }
     }
@@ -2006,63 +2176,13 @@ private fun ISAISambavamApp(
     val addToQueue: (Song) -> Unit = { song ->
         scope.launch {
             if (refusedByHost()) return@launch
-            // The end of what the user queued, not the end of the queue: a song
-            // asked for by name outranks whatever AutoPlay lined up behind it.
-            controller?.let {
-                if (ListenTogether.state.value.inParty) {
-                    val upcoming = (it.mediaItemCount - (it.currentMediaItemIndex + 1)).coerceAtLeast(0)
-                    if (upcoming >= 25) {
-                        showQueueNotice(context.getString(R.string.party_queue_full, 25))
-                        return@launch
-                    }
-                }
-                val current = it.currentMediaItem?.toSong()
-                val timeline = player.queue.takeIf { q -> q.size == it.mediaItemCount }
-                    ?: (0 until it.mediaItemCount).map { idx -> it.getMediaItemAt(idx).toSong() }
-                val at = QueueCoordinator.findUserQueueInsertionIndex(
-                    timeline = timeline,
-                    currentIndex = it.currentMediaItemIndex,
-                    isNext = false,
-                )
-                val queued = song.copy(
-                    radioName = current?.radioName,
-                    playbackSource = current?.playbackSource ?: queueLabel,
-                    playbackSourceType = current?.playbackSourceType ?: PlaybackSourceType.QUEUE,
-                    playbackSourceId = current?.playbackSourceId,
-                ).asQueueEntry(QueueTier.USER_QUEUE)
-                it.addMediaItem(at, queued.toMediaItem())
-                showQueueNotice(context.getString(R.string.song_added_to_queue))
-            }
+            insertIntoUserQueue(context, song, isNext = false, queueLabel, player.queue, showQueueNotice)
         }
     }
     val playNext: (Song) -> Unit = { song ->
         scope.launch {
             if (refusedByHost()) return@launch
-            controller?.let {
-                if (ListenTogether.state.value.inParty) {
-                    val upcoming = (it.mediaItemCount - (it.currentMediaItemIndex + 1)).coerceAtLeast(0)
-                    if (upcoming >= 25) {
-                        showQueueNotice(context.getString(R.string.party_queue_full, 25))
-                        return@launch
-                    }
-                }
-                val current = it.currentMediaItem?.toSong()
-                val timeline = player.queue.takeIf { q -> q.size == it.mediaItemCount }
-                    ?: (0 until it.mediaItemCount).map { idx -> it.getMediaItemAt(idx).toSong() }
-                val at = QueueCoordinator.findUserQueueInsertionIndex(
-                    timeline = timeline,
-                    currentIndex = it.currentMediaItemIndex,
-                    isNext = true,
-                )
-                val queued = song.copy(
-                    radioName = current?.radioName,
-                    playbackSource = current?.playbackSource ?: queueLabel,
-                    playbackSourceType = current?.playbackSourceType ?: PlaybackSourceType.QUEUE,
-                    playbackSourceId = current?.playbackSourceId,
-                ).asQueueEntry(QueueTier.USER_QUEUE)
-                it.addMediaItem(at, queued.toMediaItem())
-                showQueueNotice(context.getString(R.string.song_will_play_next))
-            }
+            insertIntoUserQueue(context, song, isNext = true, queueLabel, player.queue, showQueueNotice)
         }
     }
     val onSongSwipe: (Song) -> Unit = { song ->
@@ -6120,280 +6240,33 @@ private fun ISAISambavamApp(
             )
         }
 
-        if (showAppLanguage) {
-            BackHandler { showAppLanguage = false }
-            AppLanguageDialog(
-                hazeState = hazeState,
-                onDismiss = { showAppLanguage = false },
-            )
-        }
+        AccountAndServerAlerts(
+            hazeState = hazeState,
+            context = context,
+            scope = scope,
+            listenBrainzToken = listenBrainzToken,
+            showAppLanguage = showAppLanguage,
+            onDismissAppLanguage = { showAppLanguage = false },
+            showTranslationLanguage = showTranslationLanguage,
+            onDismissTranslationLanguage = { showTranslationLanguage = false },
+            showListenBrainzLogin = showListenBrainzLogin,
+            onDismissListenBrainzLogin = { showListenBrainzLogin = false },
+            showLastfmLogin = showLastfmLogin,
+            onDismissLastfmLogin = { showLastfmLogin = false },
+            showWebDavEditor = showWebDavEditor,
+            onDismissWebDavEditor = { showWebDavEditor = false },
+            showSmbEditor = showSmbEditor,
+            onDismissSmbEditor = { showSmbEditor = false },
+        )
 
-        if (showTranslationLanguage) {
-            BackHandler { showTranslationLanguage = false }
-            TranslationLanguageDialog(
-                hazeState = hazeState,
-                onDismiss = { showTranslationLanguage = false },
-            )
-        }
-
-        if (showListenBrainzLogin) {
-            var tokenInput by remember { mutableStateOf(listenBrainzToken) }
-            ListenBrainzTokenAlert(
-                hazeState = hazeState,
-                tokenInput = tokenInput,
-                onTokenInputChange = { tokenInput = it },
-                onSave = {
-                    AppSettings.setListenBrainzToken(tokenInput.trim())
-                    showListenBrainzLogin = false
-                },
-                onDismiss = { showListenBrainzLogin = false },
-            )
-        }
-
-        if (showLastfmLogin) {
-            var usernameInput by remember { mutableStateOf("") }
-            var passwordInput by remember { mutableStateOf("") }
-            var lastfmError by remember { mutableStateOf<String?>(null) }
-            var lastfmLoading by remember { mutableStateOf(false) }
-            LastfmLoginAlert(
-                hazeState = hazeState,
-                usernameInput = usernameInput,
-                onUsernameInputChange = { usernameInput = it },
-                passwordInput = passwordInput,
-                onPasswordInputChange = { passwordInput = it },
-                error = lastfmError,
-                loading = lastfmLoading,
-                onSignIn = {
-                    lastfmLoading = true
-                    lastfmError = null
-                    scope.launch {
-                        try {
-                            LastFM.initialize(
-                                apiKey = AppSettings.lastfmApiKey.value,
-                                secret = AppSettings.lastfmSecret.value,
-                            )
-                            LastFM.getMobileSession(usernameInput.trim(), passwordInput)
-                                .onSuccess { auth ->
-                                    AppSettings.setLastfmSessionKey(auth.session.key)
-                                    AppSettings.setLastfmUsername(auth.session.name)
-                                    AppSettings.setLastfmEnabled(true)
-                                    showLastfmLogin = false
-                                }
-                                .onFailure { e ->
-                                    lastfmError = e.message ?: context.getString(R.string.login_failed)
-                                }
-                        } catch (e: Exception) {
-                            lastfmError = e.message ?: context.getString(R.string.login_failed)
-                        } finally {
-                            lastfmLoading = false
-                        }
-                    }
-                },
-                onDismiss = { if (!lastfmLoading) showLastfmLogin = false },
-            )
-        }
-
-        if (showWebDavEditor) {
-            BackHandler { showWebDavEditor = false }
-            ServerEditorHost(
-                hazeState = hazeState,
-                title = stringResource(R.string.webdav),
-                description = stringResource(R.string.webdav_description),
-                fields = listOf(
-                    FieldConfig(
-                        initial = AppSettings.webdavUrl.value,
-                        placeholder = stringResource(R.string.webdav_server_url_hint),
-                        keyboardType = KeyboardType.Uri,
-                    ),
-                    FieldConfig(
-                        initial = AppSettings.webdavUsername.value,
-                        placeholder = stringResource(R.string.username),
-                    ),
-                    FieldConfig(
-                        initial = AppSettings.webdavPassword.value,
-                        placeholder = stringResource(R.string.password),
-                        keyboardType = KeyboardType.Password,
-                        isPassword = true,
-                    ),
-                ),
-                canSubmit = { it[0].isNotBlank() },
-                testFailedRes = R.string.webdav_test_failed,
-                onTest = { (url, username, password) ->
-                    com.isaisambavam.app.data.webdav.WebDavRepository.testConnection(
-                        url.trim(),
-                        username.trim(),
-                        password,
-                    )
-                },
-                onSave = { (url, username, password) ->
-                    AppSettings.setWebDavUrl(url.trim())
-                    AppSettings.setWebDavUsername(username.trim())
-                    AppSettings.setWebDavPassword(password)
-                    showWebDavEditor = false
-                },
-                onDismiss = { showWebDavEditor = false },
-            )
-        }
-
-        if (showSmbEditor) {
-            BackHandler { showSmbEditor = false }
-            ServerEditorHost(
-                hazeState = hazeState,
-                title = stringResource(R.string.smb),
-                description = stringResource(R.string.smb_description),
-                fields = listOf(
-                    FieldConfig(
-                        initial = AppSettings.smbHost.value,
-                        placeholder = stringResource(R.string.smb_server_hint),
-                        keyboardType = KeyboardType.Uri,
-                    ),
-                    FieldConfig(
-                        initial = AppSettings.smbShare.value,
-                        placeholder = stringResource(R.string.smb_share_hint),
-                    ),
-                    FieldConfig(
-                        initial = AppSettings.smbBasePath.value,
-                        placeholder = stringResource(R.string.smb_folder_hint),
-                    ),
-                    FieldConfig(
-                        initial = AppSettings.smbUsername.value,
-                        placeholder = stringResource(R.string.username),
-                    ),
-                    FieldConfig(
-                        initial = AppSettings.smbPassword.value,
-                        placeholder = stringResource(R.string.password),
-                        keyboardType = KeyboardType.Password,
-                        isPassword = true,
-                    ),
-                ),
-                canSubmit = { it[0].isNotBlank() && it[1].isNotBlank() },
-                testFailedRes = R.string.smb_test_failed,
-                onTest = { (host, share, folder, username, password) ->
-                    com.isaisambavam.app.data.smb.SmbRepository.testConnection(
-                        host.trim(),
-                        share.trim(),
-                        folder.trim(),
-                        username.trim(),
-                        password,
-                    )
-                },
-                onSave = { (host, share, folder, username, password) ->
-                    AppSettings.setSmbHost(host.trim())
-                    AppSettings.setSmbShare(share.trim())
-                    AppSettings.setSmbBasePath(folder.trim())
-                    AppSettings.setSmbUsername(username.trim())
-                    AppSettings.setSmbPassword(password)
-                    showSmbEditor = false
-                },
-                onDismiss = { showSmbEditor = false },
-            )
-        }
-
-        // A clash mid-upload, answered here so the scrim covers the tab bar
-        // and mini player like every other alert. Backing out is a skip —
-        // leaving the batch suspended on a dismissed dialog would hang the
-        // upload with no way to reach the question again.
-        val uploadConflict by com.isaisambavam.app.data.webdav.WebDavUploads.conflict.collectAsStateWithLifecycle()
-        uploadConflict?.let { req ->
-            var applyToAll by remember(req) { mutableStateOf(false) }
-            val answer: (com.isaisambavam.app.data.webdav.WebDavUploads.Choice) -> Unit = { choice ->
-                req.answer.complete(
-                    com.isaisambavam.app.data.webdav.WebDavUploads.Resolution(choice, applyToAll),
-                )
-            }
-            BackHandler { answer(com.isaisambavam.app.data.webdav.WebDavUploads.Choice.SKIP) }
-            WebDavConflictAlert(
-                hazeState = hazeState,
-                fileName = req.fileName,
-                showApplyToAll = req.remaining > 0,
-                applyToAll = applyToAll,
-                onApplyToAllChange = { applyToAll = it },
-                onOverwrite = { answer(com.isaisambavam.app.data.webdav.WebDavUploads.Choice.OVERWRITE) },
-                onKeepBoth = { answer(com.isaisambavam.app.data.webdav.WebDavUploads.Choice.KEEP_BOTH) },
-                onSkip = { answer(com.isaisambavam.app.data.webdav.WebDavUploads.Choice.SKIP) },
-                onDismiss = { answer(com.isaisambavam.app.data.webdav.WebDavUploads.Choice.SKIP) },
-            )
-        }
-
-        // ---- Discord sign-in (full screen WebView) ----
-        if (showDiscordLogin) {
-            BackHandler { showDiscordLogin = false }
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                Column(Modifier.fillMaxSize()) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = { showDiscordLogin = false }) {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.close),
-                                tint = MaterialTheme.colorScheme.onBackground,
-                            )
-                        }
-                        Text(
-                            "Sign in to Discord",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                    }
-                    DiscordLoginScreen(
-                        onTokenCaptured = { token ->
-                            AppSettings.setDiscordToken(token)
-                            showDiscordLogin = false
-                        },
-                    )
-                }
-            }
-        }
-
-        // ---- Spotify sign-in (full screen WebView) ----
-        // Out here with Discord's rather than on the Spotify page itself: see
-        // SpotifyLoginScreen for what the blurred content tree does to a WebView.
-        if (showSpotifyLogin) {
-            BackHandler { showSpotifyLogin = false }
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                Column(Modifier.fillMaxSize()) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = { showSpotifyLogin = false }) {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.close),
-                                tint = MaterialTheme.colorScheme.onBackground,
-                            )
-                        }
-                        Text(
-                            stringResource(R.string.spotify_sign_in),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                    }
-                    SpotifyLoginScreen(
-                        modifier = Modifier.navigationBarsPadding(),
-                        onConnected = { token ->
-                            AppSettings.setSpotifySpdcToken(token)
-                            showSpotifyLogin = false
-                        },
-                    )
-                }
-            }
-        }
-
-        if (showSpotifyCanvasAuth) {
-            BackHandler { showSpotifyCanvasAuth = false }
-            SpotifyCanvasAuthScreen(
-                onNavigateUp = { showSpotifyCanvasAuth = false }
-            )
-        }
+        ExternalAuthOverlays(
+            showDiscordLogin = showDiscordLogin,
+            showSpotifyLogin = showSpotifyLogin,
+            showSpotifyCanvasAuth = showSpotifyCanvasAuth,
+            onDismissDiscord = { showDiscordLogin = false },
+            onDismissSpotify = { showSpotifyLogin = false },
+            onDismissSpotifyCanvas = { showSpotifyCanvasAuth = false },
+        )
 
         discordDialog?.let { which ->
             DiscordDialogHost(
@@ -6438,6 +6311,301 @@ private fun ISAISambavamApp(
             inOwnWindow = playerRaised || songActions != null || browseActions != null,
         )
 
+    }
+}
+
+@Composable
+private fun AccountAndServerAlerts(
+    hazeState: HazeState,
+    context: Context,
+    scope: kotlinx.coroutines.CoroutineScope,
+    listenBrainzToken: String,
+    showAppLanguage: Boolean,
+    onDismissAppLanguage: () -> Unit,
+    showTranslationLanguage: Boolean,
+    onDismissTranslationLanguage: () -> Unit,
+    showListenBrainzLogin: Boolean,
+    onDismissListenBrainzLogin: () -> Unit,
+    showLastfmLogin: Boolean,
+    onDismissLastfmLogin: () -> Unit,
+    showWebDavEditor: Boolean,
+    onDismissWebDavEditor: () -> Unit,
+    showSmbEditor: Boolean,
+    onDismissSmbEditor: () -> Unit,
+) {
+    if (showAppLanguage) {
+        BackHandler(onBack = onDismissAppLanguage)
+        AppLanguageDialog(
+            hazeState = hazeState,
+            onDismiss = onDismissAppLanguage,
+        )
+    }
+
+    if (showTranslationLanguage) {
+        BackHandler(onBack = onDismissTranslationLanguage)
+        TranslationLanguageDialog(
+            hazeState = hazeState,
+            onDismiss = onDismissTranslationLanguage,
+        )
+    }
+
+    if (showListenBrainzLogin) {
+        var tokenInput by remember { mutableStateOf(listenBrainzToken) }
+        ListenBrainzTokenAlert(
+            hazeState = hazeState,
+            tokenInput = tokenInput,
+            onTokenInputChange = { tokenInput = it },
+            onSave = {
+                AppSettings.setListenBrainzToken(tokenInput.trim())
+                onDismissListenBrainzLogin()
+            },
+            onDismiss = onDismissListenBrainzLogin,
+        )
+    }
+
+    if (showLastfmLogin) {
+        var usernameInput by remember { mutableStateOf("") }
+        var passwordInput by remember { mutableStateOf("") }
+        var lastfmError by remember { mutableStateOf<String?>(null) }
+        var lastfmLoading by remember { mutableStateOf(false) }
+        LastfmLoginAlert(
+            hazeState = hazeState,
+            usernameInput = usernameInput,
+            onUsernameInputChange = { usernameInput = it },
+            passwordInput = passwordInput,
+            onPasswordInputChange = { passwordInput = it },
+            error = lastfmError,
+            loading = lastfmLoading,
+            onSignIn = {
+                lastfmLoading = true
+                lastfmError = null
+                scope.launch {
+                    try {
+                        LastFM.initialize(
+                            apiKey = AppSettings.lastfmApiKey.value,
+                            secret = AppSettings.lastfmSecret.value,
+                        )
+                        LastFM.getMobileSession(usernameInput.trim(), passwordInput)
+                            .onSuccess { auth ->
+                                AppSettings.setLastfmSessionKey(auth.session.key)
+                                AppSettings.setLastfmUsername(auth.session.name)
+                                AppSettings.setLastfmEnabled(true)
+                                onDismissLastfmLogin()
+                            }
+                            .onFailure { e ->
+                                lastfmError = e.message ?: context.getString(R.string.login_failed)
+                            }
+                    } catch (e: Exception) {
+                        lastfmError = e.message ?: context.getString(R.string.login_failed)
+                    } finally {
+                        lastfmLoading = false
+                    }
+                }
+            },
+            onDismiss = { if (!lastfmLoading) onDismissLastfmLogin() },
+        )
+    }
+
+    if (showWebDavEditor) {
+        BackHandler(onBack = onDismissWebDavEditor)
+        ServerEditorHost(
+            hazeState = hazeState,
+            title = stringResource(R.string.webdav),
+            description = stringResource(R.string.webdav_description),
+            fields = listOf(
+                FieldConfig(
+                    initial = AppSettings.webdavUrl.value,
+                    placeholder = stringResource(R.string.webdav_server_url_hint),
+                    keyboardType = KeyboardType.Uri,
+                ),
+                FieldConfig(
+                    initial = AppSettings.webdavUsername.value,
+                    placeholder = stringResource(R.string.username),
+                ),
+                FieldConfig(
+                    initial = AppSettings.webdavPassword.value,
+                    placeholder = stringResource(R.string.password),
+                    keyboardType = KeyboardType.Password,
+                    isPassword = true,
+                ),
+            ),
+            canSubmit = { it[0].isNotBlank() },
+            testFailedRes = R.string.webdav_test_failed,
+            onTest = { (url, username, password) ->
+                com.isaisambavam.app.data.webdav.WebDavRepository.testConnection(
+                    url.trim(),
+                    username.trim(),
+                    password,
+                )
+            },
+            onSave = { (url, username, password) ->
+                AppSettings.setWebDavUrl(url.trim())
+                AppSettings.setWebDavUsername(username.trim())
+                AppSettings.setWebDavPassword(password)
+                onDismissWebDavEditor()
+            },
+            onDismiss = onDismissWebDavEditor,
+        )
+    }
+
+    if (showSmbEditor) {
+        BackHandler(onBack = onDismissSmbEditor)
+        ServerEditorHost(
+            hazeState = hazeState,
+            title = stringResource(R.string.smb),
+            description = stringResource(R.string.smb_description),
+            fields = listOf(
+                FieldConfig(
+                    initial = AppSettings.smbHost.value,
+                    placeholder = stringResource(R.string.smb_server_hint),
+                    keyboardType = KeyboardType.Uri,
+                ),
+                FieldConfig(
+                    initial = AppSettings.smbShare.value,
+                    placeholder = stringResource(R.string.smb_share_hint),
+                ),
+                FieldConfig(
+                    initial = AppSettings.smbBasePath.value,
+                    placeholder = stringResource(R.string.smb_folder_hint),
+                ),
+                FieldConfig(
+                    initial = AppSettings.smbUsername.value,
+                    placeholder = stringResource(R.string.username),
+                ),
+                FieldConfig(
+                    initial = AppSettings.smbPassword.value,
+                    placeholder = stringResource(R.string.password),
+                    keyboardType = KeyboardType.Password,
+                    isPassword = true,
+                ),
+            ),
+            canSubmit = { it[0].isNotBlank() && it[1].isNotBlank() },
+            testFailedRes = R.string.smb_test_failed,
+            onTest = { (host, share, folder, username, password) ->
+                com.isaisambavam.app.data.smb.SmbRepository.testConnection(
+                    host.trim(),
+                    share.trim(),
+                    folder.trim(),
+                    username.trim(),
+                    password,
+                )
+            },
+            onSave = { (host, share, folder, username, password) ->
+                AppSettings.setSmbHost(host.trim())
+                AppSettings.setSmbShare(share.trim())
+                AppSettings.setSmbBasePath(folder.trim())
+                AppSettings.setSmbUsername(username.trim())
+                AppSettings.setSmbPassword(password)
+                onDismissSmbEditor()
+            },
+            onDismiss = onDismissSmbEditor,
+        )
+    }
+
+    val uploadConflict by com.isaisambavam.app.data.webdav.WebDavUploads.conflict.collectAsStateWithLifecycle()
+    uploadConflict?.let { req ->
+        var applyToAll by remember(req) { mutableStateOf(false) }
+        val answer: (com.isaisambavam.app.data.webdav.WebDavUploads.Choice) -> Unit = { choice ->
+            req.answer.complete(
+                com.isaisambavam.app.data.webdav.WebDavUploads.Resolution(choice, applyToAll),
+            )
+        }
+        BackHandler { answer(com.isaisambavam.app.data.webdav.WebDavUploads.Choice.SKIP) }
+        WebDavConflictAlert(
+            hazeState = hazeState,
+            fileName = req.fileName,
+            showApplyToAll = req.remaining > 0,
+            applyToAll = applyToAll,
+            onApplyToAllChange = { applyToAll = it },
+            onOverwrite = { answer(com.isaisambavam.app.data.webdav.WebDavUploads.Choice.OVERWRITE) },
+            onKeepBoth = { answer(com.isaisambavam.app.data.webdav.WebDavUploads.Choice.KEEP_BOTH) },
+            onSkip = { answer(com.isaisambavam.app.data.webdav.WebDavUploads.Choice.SKIP) },
+            onDismiss = { answer(com.isaisambavam.app.data.webdav.WebDavUploads.Choice.SKIP) },
+        )
+    }
+}
+
+@Composable
+private fun ExternalAuthOverlays(
+    showDiscordLogin: Boolean,
+    showSpotifyLogin: Boolean,
+    showSpotifyCanvasAuth: Boolean,
+    onDismissDiscord: () -> Unit,
+    onDismissSpotify: () -> Unit,
+    onDismissSpotifyCanvas: () -> Unit,
+) {
+    if (showDiscordLogin) {
+        BackHandler(onBack = onDismissDiscord)
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onDismissDiscord) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.close),
+                            tint = MaterialTheme.colorScheme.onBackground,
+                        )
+                    }
+                    Text(
+                        "Sign in to Discord",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+                DiscordLoginScreen(
+                    onTokenCaptured = { token ->
+                        AppSettings.setDiscordToken(token)
+                        onDismissDiscord()
+                    },
+                )
+            }
+        }
+    }
+
+    if (showSpotifyLogin) {
+        BackHandler(onBack = onDismissSpotify)
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onDismissSpotify) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.close),
+                            tint = MaterialTheme.colorScheme.onBackground,
+                        )
+                    }
+                    Text(
+                        stringResource(R.string.spotify_sign_in),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+                SpotifyLoginScreen(
+                    modifier = Modifier.navigationBarsPadding(),
+                    onConnected = { token ->
+                        AppSettings.setSpotifySpdcToken(token)
+                        onDismissSpotify()
+                    },
+                )
+            }
+        }
+    }
+
+    if (showSpotifyCanvasAuth) {
+        BackHandler(onBack = onDismissSpotifyCanvas)
+        SpotifyCanvasAuthScreen(onNavigateUp = onDismissSpotifyCanvas)
     }
 }
 

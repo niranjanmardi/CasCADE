@@ -149,20 +149,20 @@ export function AdminDashboardPage() {
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         {!token ? (
           <GlassCard className="mx-auto max-w-md p-8">
-            <div className="flex items-center gap-2 text-purple-400">
+            <div className="flex items-center gap-2 text-[#FF6B00]">
               <Lock className="h-5 w-5" />
               <span className="text-xs font-bold uppercase tracking-widest">Admin Access</span>
             </div>
-            <h1 className="mt-2 font-display text-2xl font-extrabold text-white">
+            <h1 className="mt-2 font-display text-2xl font-extrabold text-[#1C1C1E]">
               CasCade Official Dashboard
             </h1>
-            <p className="mt-1 text-xs text-zinc-400">
+            <p className="mt-1 text-xs text-[#5E5E64]">
               Authorized via server-side HMAC secrets (`ADMIN_PASSWORD_HASH` / `ADMIN_TOKEN_SECRET`).
             </p>
 
             <form onSubmit={handleLogin} className="mt-6 space-y-4">
               <div>
-                <label htmlFor="admin-pass" className="block text-xs font-semibold text-zinc-300">
+                <label htmlFor="admin-pass" className="block text-xs font-semibold text-zinc-700">
                   Administrator Password
                 </label>
                 <input
@@ -171,7 +171,7 @@ export function AdminDashboardPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2.5 text-sm text-white outline-none focus:border-purple-400"
+                  className="mt-1 w-full rounded-xl border border-black/10 bg-white/85 px-3.5 py-2.5 text-sm text-[#1C1C1E] outline-none focus:border-[#FF6B00]"
                 />
               </div>
               <button
@@ -181,26 +181,26 @@ export function AdminDashboardPage() {
               >
                 {loading ? 'Signing in...' : 'Sign In'}
               </button>
-              {authError ? <p className="text-xs font-semibold text-red-400">{authError}</p> : null}
+              {authError ? <p className="text-xs font-semibold text-red-600">{authError}</p> : null}
             </form>
           </GlassCard>
         ) : (
           <div className="space-y-8">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h1 className="font-display text-3xl font-extrabold text-white">
+                <h1 className="font-display text-3xl font-extrabold text-[#1C1C1E]">
                   CasCade Admin Dashboard
                 </h1>
-                <p className="text-sm text-zinc-400">
+                <p className="text-sm text-[#5E5E64]">
                   Manage APK releases, reviews, bug reports, feature requests, and contact messages.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-bold text-zinc-200 hover:bg-white/10"
+                className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white/85 px-4 py-2 text-xs font-bold text-[#1C1C1E] hover:bg-white"
               >
-                <LogOut className="h-4 w-4 text-purple-400" />
+                <LogOut className="h-4 w-4 text-[#FF6B00]" />
                 Sign Out
               </button>
             </div>
@@ -209,8 +209,8 @@ export function AdminDashboardPage() {
               <div
                 className={`rounded-2xl border px-4 py-2.5 text-xs font-semibold ${
                   banner.type === 'ok'
-                    ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
-                    : 'border-red-500/30 bg-red-500/15 text-red-300'
+                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700'
+                    : 'border-red-500/30 bg-red-500/10 text-red-700'
                 }`}
               >
                 {banner.text}
@@ -220,26 +220,26 @@ export function AdminDashboardPage() {
             {overview ? (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <GlassCard className="p-5">
-                  <div className="text-xs text-zinc-400">Download Events</div>
-                  <div className="mt-1 font-display text-2xl font-extrabold text-white">
+                  <div className="text-xs text-[#5E5E64]">Download Events</div>
+                  <div className="mt-1 font-display text-2xl font-extrabold text-[#1C1C1E]">
                     {overview.totalDownloads} / {overview.totalClicks} clicks
                   </div>
                 </GlassCard>
                 <GlassCard className="p-5">
-                  <div className="text-xs text-zinc-400">Latest Version</div>
-                  <div className="mt-1 font-display text-2xl font-extrabold text-white">
+                  <div className="text-xs text-[#5E5E64]">Latest Version</div>
+                  <div className="mt-1 font-display text-2xl font-extrabold text-[#1C1C1E]">
                     v{overview.latestVersion}
                   </div>
                 </GlassCard>
                 <GlassCard className="p-5">
-                  <div className="text-xs text-zinc-400">Reviews (Approved / Pending)</div>
-                  <div className="mt-1 font-display text-2xl font-extrabold text-white">
+                  <div className="text-xs text-[#5E5E64]">Reviews (Approved / Pending)</div>
+                  <div className="mt-1 font-display text-2xl font-extrabold text-[#1C1C1E]">
                     {overview.approvedReviews} / {overview.pendingReviews}
                   </div>
                 </GlassCard>
                 <GlassCard className="p-5">
-                  <div className="text-xs text-zinc-400">Bugs / Features / Contact</div>
-                  <div className="mt-1 font-display text-2xl font-extrabold text-white">
+                  <div className="text-xs text-[#5E5E64]">Bugs / Features / Contact</div>
+                  <div className="mt-1 font-display text-2xl font-extrabold text-[#1C1C1E]">
                     {overview.bugReports} / {overview.featureRequests} / {overview.contactMessages}
                   </div>
                 </GlassCard>
@@ -255,7 +255,7 @@ export function AdminDashboardPage() {
                   className={`rounded-full px-5 py-2 text-xs font-bold uppercase tracking-wider ${
                     tab === key
                       ? 'cascade-btn-primary'
-                      : 'border border-white/10 bg-white/5 text-zinc-300'
+                      : 'border border-black/10 bg-white/75 text-zinc-700 hover:bg-white'
                   }`}
                 >
                   {key}
@@ -266,7 +266,7 @@ export function AdminDashboardPage() {
             {tab === 'reviews' ? (
               <div className="space-y-3">
                 {reviews.length === 0 ? (
-                  <GlassCard className="p-6 text-sm text-zinc-400">No reviews submitted yet.</GlassCard>
+                  <GlassCard className="p-6 text-sm text-[#5E5E64]">No reviews submitted yet.</GlassCard>
                 ) : (
                   reviews.map((rev) => (
                     <GlassCard
@@ -275,14 +275,14 @@ export function AdminDashboardPage() {
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 text-xs">
-                          <span className="rounded-full border border-purple-500/30 bg-purple-500/15 px-2.5 py-0.5 font-bold uppercase text-purple-200">
+                          <span className="rounded-full border border-orange-500/25 bg-orange-500/10 px-2.5 py-0.5 font-bold uppercase text-[#C83316]">
                             {rev.status}
                           </span>
-                          <span className="font-bold text-white">{rev.display_name}</span>
-                          <span className="text-zinc-400">{rev.rating}★</span>
+                          <span className="font-bold text-[#1C1C1E]">{rev.display_name}</span>
+                          <span className="text-[#5E5E64]">{rev.rating}★</span>
                         </div>
-                        <div className="text-sm font-bold text-white">{rev.title}</div>
-                        <p className="text-xs text-zinc-400">{rev.body}</p>
+                        <div className="text-sm font-bold text-[#1C1C1E]">{rev.title}</div>
+                        <p className="text-xs text-[#5E5E64]">{rev.body}</p>
                       </div>
                       <div className="flex flex-wrap gap-2">
                         <button
@@ -290,7 +290,7 @@ export function AdminDashboardPage() {
                           onClick={() =>
                             void runAction(() => moderateReview(token, rev.id, 'approved'))
                           }
-                          className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-3 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/30"
+                          className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-500/25"
                         >
                           <Check className="h-3.5 w-3.5" /> Approve
                         </button>
@@ -299,7 +299,7 @@ export function AdminDashboardPage() {
                           onClick={() =>
                             void runAction(() => moderateReview(token, rev.id, 'rejected'))
                           }
-                          className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-3 py-1.5 text-xs font-bold text-amber-300 hover:bg-amber-500/30"
+                          className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-500/25"
                         >
                           <X className="h-3.5 w-3.5" /> Reject
                         </button>
@@ -308,14 +308,14 @@ export function AdminDashboardPage() {
                           onClick={() =>
                             void runAction(() => moderateReview(token, rev.id, 'hidden'))
                           }
-                          className="inline-flex items-center gap-1 rounded-full bg-zinc-700/70 px-3 py-1.5 text-xs font-bold text-zinc-200 hover:bg-zinc-700"
+                          className="inline-flex items-center gap-1 rounded-full bg-zinc-200 px-3 py-1.5 text-xs font-bold text-zinc-800 hover:bg-zinc-300"
                         >
                           <EyeOff className="h-3.5 w-3.5" /> Hide
                         </button>
                         <button
                           type="button"
                           onClick={() => void runAction(() => deleteReview(token, rev.id))}
-                          className="inline-flex items-center gap-1 rounded-full bg-red-500/20 px-3 py-1.5 text-xs font-bold text-red-300 hover:bg-red-500/30"
+                          className="inline-flex items-center gap-1 rounded-full bg-red-500/15 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-500/25"
                         >
                           <Trash2 className="h-3.5 w-3.5" /> Delete
                         </button>
@@ -329,8 +329,8 @@ export function AdminDashboardPage() {
             {tab === 'releases' ? (
               <div className="grid gap-6 lg:grid-cols-12">
                 <GlassCard className="p-6 lg:col-span-5">
-                  <h2 className="flex items-center gap-2 font-display text-lg font-bold text-white">
-                    <Plus className="h-5 w-5 text-purple-400" /> Publish New Release
+                  <h2 className="flex items-center gap-2 font-display text-lg font-bold text-[#1C1C1E]">
+                    <Plus className="h-5 w-5 text-[#FF6B00]" /> Publish New Release
                   </h2>
                   <form onSubmit={handleAddRelease} className="mt-4 space-y-3 text-sm">
                     <input
@@ -339,7 +339,7 @@ export function AdminDashboardPage() {
                       placeholder="Version (e.g. 1.5.1)"
                       value={newVersion}
                       onChange={(e) => setNewVersion(e.target.value)}
-                      className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-white placeholder-zinc-500"
+                      className="w-full rounded-xl border border-black/10 bg-white/85 px-3 py-2 text-[#1C1C1E] placeholder-zinc-400"
                     />
                     <input
                       type="number"
@@ -347,7 +347,7 @@ export function AdminDashboardPage() {
                       placeholder="Version code (e.g. 55)"
                       value={newVersionCode}
                       onChange={(e) => setNewVersionCode(e.target.value)}
-                      className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-white placeholder-zinc-500"
+                      className="w-full rounded-xl border border-black/10 bg-white/85 px-3 py-2 text-[#1C1C1E] placeholder-zinc-400"
                     />
                     <input
                       type="text"
@@ -355,7 +355,7 @@ export function AdminDashboardPage() {
                       placeholder="APK filename"
                       value={newFilename}
                       onChange={(e) => setNewFilename(e.target.value)}
-                      className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-white placeholder-zinc-500"
+                      className="w-full rounded-xl border border-black/10 bg-white/85 px-3 py-2 text-[#1C1C1E] placeholder-zinc-400"
                     />
                     <input
                       type="url"
@@ -363,7 +363,7 @@ export function AdminDashboardPage() {
                       placeholder="APK GitHub Release URL"
                       value={newUrl}
                       onChange={(e) => setNewUrl(e.target.value)}
-                      className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-white placeholder-zinc-500"
+                      className="w-full rounded-xl border border-black/10 bg-white/85 px-3 py-2 text-[#1C1C1E] placeholder-zinc-400"
                     />
                     <input
                       type="number"
@@ -371,7 +371,7 @@ export function AdminDashboardPage() {
                       placeholder="File size (bytes)"
                       value={newSize}
                       onChange={(e) => setNewSize(e.target.value)}
-                      className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-white placeholder-zinc-500"
+                      className="w-full rounded-xl border border-black/10 bg-white/85 px-3 py-2 text-[#1C1C1E] placeholder-zinc-400"
                     />
                     <input
                       type="text"
@@ -379,7 +379,7 @@ export function AdminDashboardPage() {
                       placeholder="SHA-256 checksum"
                       value={newChecksum}
                       onChange={(e) => setNewChecksum(e.target.value)}
-                      className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-white placeholder-zinc-500"
+                      className="w-full rounded-xl border border-black/10 bg-white/85 px-3 py-2 text-[#1C1C1E] placeholder-zinc-400"
                     />
                     <textarea
                       required
@@ -387,9 +387,9 @@ export function AdminDashboardPage() {
                       placeholder="Release notes"
                       value={newNotes}
                       onChange={(e) => setNewNotes(e.target.value)}
-                      className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-white placeholder-zinc-500"
+                      className="w-full rounded-xl border border-black/10 bg-white/85 px-3 py-2 text-[#1C1C1E] placeholder-zinc-400"
                     />
-                    <label className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-zinc-700">
                       <input
                         type="checkbox"
                         checked={newIsLatest}
@@ -411,11 +411,11 @@ export function AdminDashboardPage() {
                     <GlassCard key={rel.id} className="p-5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                          <div className="font-display text-base font-bold text-white">
+                          <div className="font-display text-base font-bold text-[#1C1C1E]">
                             v{rel.version} (Code {rel.version_code}){' '}
                             {rel.is_latest === 1 ? '• LATEST' : ''}
                           </div>
-                          <div className="text-xs text-zinc-400">
+                          <div className="text-xs text-[#5E5E64]">
                             {rel.apk_filename} &bull; {formatFileSize(rel.file_size_bytes)}
                           </div>
                         </div>
@@ -428,7 +428,7 @@ export function AdminDashboardPage() {
                               }),
                             )
                           }
-                          className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-bold text-zinc-200 hover:bg-white/10"
+                          className="rounded-full border border-black/10 bg-white/85 px-3 py-1 text-xs font-bold text-[#1C1C1E] hover:bg-white"
                         >
                           {rel.is_published === 1 ? 'Unpublish' : 'Publish'}
                         </button>
@@ -442,14 +442,14 @@ export function AdminDashboardPage() {
             {tab === 'feedback' ? (
               <div className="grid gap-6 lg:grid-cols-3">
                 <div className="space-y-3">
-                  <h2 className="font-display text-lg font-bold text-white">Contact Messages</h2>
+                  <h2 className="font-display text-lg font-bold text-[#1C1C1E]">Contact Messages</h2>
                   {messages.length === 0 ? (
-                    <GlassCard className="p-4 text-xs text-zinc-400">No contact messages yet.</GlassCard>
+                    <GlassCard className="p-4 text-xs text-[#5E5E64]">No contact messages yet.</GlassCard>
                   ) : (
                     messages.map((msg) => (
                       <GlassCard key={msg.id} className="space-y-2 p-4">
                         <div className="flex items-center justify-between text-xs">
-                          <span className="font-bold text-purple-300">{msg.name}</span>
+                          <span className="font-bold text-[#C83316]">{msg.name}</span>
                           <select
                             value={msg.status}
                             onChange={(e) =>
@@ -461,30 +461,30 @@ export function AdminDashboardPage() {
                                 ),
                               )
                             }
-                            className="rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-xs text-white"
+                            className="rounded-lg border border-black/10 bg-white px-2 py-1 text-xs text-[#1C1C1E]"
                           >
                             <option value="unread">Unread</option>
                             <option value="replied">Replied</option>
                             <option value="archived">Archived</option>
                           </select>
                         </div>
-                        <div className="text-sm font-bold text-white">{msg.subject}</div>
+                        <div className="text-sm font-bold text-[#1C1C1E]">{msg.subject}</div>
                         <div className="text-[11px] text-zinc-500">{msg.email}</div>
-                        <p className="text-xs text-zinc-400">{msg.message}</p>
+                        <p className="text-xs text-[#5E5E64]">{msg.message}</p>
                       </GlassCard>
                     ))
                   )}
                 </div>
 
                 <div className="space-y-3">
-                  <h2 className="font-display text-lg font-bold text-white">Bug Reports</h2>
+                  <h2 className="font-display text-lg font-bold text-[#1C1C1E]">Bug Reports</h2>
                   {bugs.length === 0 ? (
-                    <GlassCard className="p-4 text-xs text-zinc-400">No bug reports yet.</GlassCard>
+                    <GlassCard className="p-4 text-xs text-[#5E5E64]">No bug reports yet.</GlassCard>
                   ) : (
                     bugs.map((bug) => (
                       <GlassCard key={bug.id} className="space-y-2 p-4">
                         <div className="flex items-center justify-between text-xs">
-                          <span className="font-bold text-red-300">
+                          <span className="font-bold text-red-600">
                             {bug.category} (v{bug.app_version})
                           </span>
                           <select
@@ -498,7 +498,7 @@ export function AdminDashboardPage() {
                                 ),
                               )
                             }
-                            className="rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-xs text-white"
+                            className="rounded-lg border border-black/10 bg-white px-2 py-1 text-xs text-[#1C1C1E]"
                           >
                             <option value="open">Open</option>
                             <option value="in_review">In Review</option>
@@ -506,22 +506,22 @@ export function AdminDashboardPage() {
                             <option value="closed">Closed</option>
                           </select>
                         </div>
-                        <div className="text-sm font-bold text-white">{bug.title}</div>
-                        <p className="text-xs text-zinc-400">{bug.description}</p>
+                        <div className="text-sm font-bold text-[#1C1C1E]">{bug.title}</div>
+                        <p className="text-xs text-[#5E5E64]">{bug.description}</p>
                       </GlassCard>
                     ))
                   )}
                 </div>
 
                 <div className="space-y-3">
-                  <h2 className="font-display text-lg font-bold text-white">Feature Requests</h2>
+                  <h2 className="font-display text-lg font-bold text-[#1C1C1E]">Feature Requests</h2>
                   {features.length === 0 ? (
-                    <GlassCard className="p-4 text-xs text-zinc-400">No feature requests yet.</GlassCard>
+                    <GlassCard className="p-4 text-xs text-[#5E5E64]">No feature requests yet.</GlassCard>
                   ) : (
                     features.map((feat) => (
                       <GlassCard key={feat.id} className="space-y-2 p-4">
                         <div className="flex items-center justify-between text-xs">
-                          <span className="font-bold text-purple-300">Feature Idea</span>
+                          <span className="font-bold text-[#FF6B00]">Feature Idea</span>
                           <select
                             value={feat.status}
                             onChange={(e) =>
@@ -533,7 +533,7 @@ export function AdminDashboardPage() {
                                 ),
                               )
                             }
-                            className="rounded-lg border border-white/10 bg-zinc-950 px-2 py-1 text-xs text-white"
+                            className="rounded-lg border border-black/10 bg-white px-2 py-1 text-xs text-[#1C1C1E]"
                           >
                             <option value="submitted">Submitted</option>
                             <option value="planned">Planned</option>
@@ -542,8 +542,8 @@ export function AdminDashboardPage() {
                             <option value="declined">Declined</option>
                           </select>
                         </div>
-                        <div className="text-sm font-bold text-white">{feat.title}</div>
-                        <p className="text-xs text-zinc-400">{feat.description}</p>
+                        <div className="text-sm font-bold text-[#1C1C1E]">{feat.title}</div>
+                        <p className="text-xs text-[#5E5E64]">{feat.description}</p>
                       </GlassCard>
                     ))
                   )}

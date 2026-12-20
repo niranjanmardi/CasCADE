@@ -1,7 +1,7 @@
 {
   "name": "cascade-official",
   "version": "1.5.0",
-  "description": "CasCade Official – Android music discovery website, APK download center, reviews platform, and Cloudflare D1 backend.",
+  "description": "CasCade Official – Personalized Android music discovery website, APK download center, and Render PostgreSQL API.",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.30.1",
@@ -10,13 +10,10 @@
   },
   "scripts": {
     "dev": "vite",
-    "dev:pages": "pnpm build && wrangler pages dev dist --d1=DB",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "test": "vitest run",
-    "db:migrate:local": "wrangler d1 execute cascade-official-db --local --file=./backend/database/0001_init.sql",
-    "db:migrate:remote": "wrangler d1 execute cascade-official-db --remote --file=./backend/database/0001_init.sql"
+    "test": "vitest run"
   },
   "dependencies": {
     "lucide-react": "^1.0.0",
@@ -26,7 +23,6 @@
     "react-router": "^7.5.0"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20250401.0",
     "@tailwindcss/vite": "^4.1.4",
     "@types/node": "^22.14.0",
     "@types/qrcode": "^1.5.5",

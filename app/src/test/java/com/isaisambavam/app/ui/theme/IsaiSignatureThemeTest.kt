@@ -1,6 +1,7 @@
 package com.isaisambavam.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import com.isaisambavam.app.data.settings.AppSettings
 import com.isaisambavam.app.data.settings.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -8,6 +9,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IsaiSignatureThemeTest {
+
+    @Test
+    fun firstTimeDefaultThemeIsLightAndLiquidGlassEnabled() {
+        assertEquals(ThemeMode.LIGHT, AppSettings.themeMode.value)
+        assertTrue(AppSettings.liquidGlass.value)
+    }
 
     @Test
     fun lightSignaturePaletteMatchesSpecificationTokens() {

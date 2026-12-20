@@ -15,7 +15,7 @@
 
 <br/>
 
-[**Features**](#features) · [**Screenshots**](#screenshots) · [**Download**](#download) · [**Official Website**](#official-website) · [**Build**](#installation--build-instructions) · [**Contributing**](#contributing) · [**License**](#license--attribution)
+[**Features**](#features) · [**Screenshots**](#screenshots) · [**Download**](#download) · [**Official Website**](#official-website-web) · [**Build**](#installation--build-instructions) · [**Architecture**](#architecture) · [**License**](#license--attribution)
 
 </div>
 
@@ -28,32 +28,35 @@
 
 ## Features
 
-- **Personalized Animated Startup:** Reveals the CasCade waveform logo, your saved display name, Listening Age, selected artists, and music language preferences.
-- **Dynamic Bento Home Feed:** Continuous vertical discovery feed mixing large hero posters, asymmetric trios, circular artist portraits, dual square album grids, and compact track stacks while preserving your selected artists and language filters across refreshes.
-- **Dedicated Artists Destination:** Displays your favourite artists, language-matched artist recommendations, collections, and playable tracks.
-- **Dedicated Videos Destination:** Official music videos and visual performances across Recommended, Official Videos, From Artists, and Trending categories with independent video playback handling.
-- **Explore & Library:** Mood and genre discovery, local favourites, playlists, offline downloads, and on-device music management.
-- **CasCade Wrapped & Listening Age:** Local-first analytics tracking real qualified playback duration, top artists, eras, and stable Music Age cards.
-- **Signature Theme System:** Smooth white, soft-peach, orange, and red gradient styling (`Light`, `Dark`, `AMOLED`, and `System`) with translucent frosted bars and a Liquid Glass home-screen widget.
-- **Multilingual Filtering:** Dedicated preferences for Tamil, English, Hindi, Malayalam, Telugu, Kannada, Punjabi, Bengali, Marathi, and global listening.
+- **Signature Light Theme & Liquid Glass by Default:** First-time users launch into CasCade's warm white-to-peach Signature Light palette paired with real backdrop-sampled frosted navigation bars on Android 12+, with `Light`, `Dark`, `AMOLED`, and `System` appearance modes customizable without overwriting saved preferences.
+- **Personalized Animated Onboarding & Startup:** Collects local display name, optional age, and favourite artists to personalize recommendations locally on-device with no remote account required.
+- **Dynamic Bento Home Feed:** Continuous vertical Bento feed with large Recommended For You hero artwork, circular artist rows, asymmetric album grids, elastic CasCade pull-to-refresh, and back-to-top scrolling while keeping chosen artists and music language preferences stable across refreshes.
+- **Dedicated Artists & Videos Tabs:** Updated 5-tab navigation (`Home · Explore · Artists · Videos · Library`) featuring artist portraits and collections in `Artists`, category-filtered 16:9 music videos in `Videos`, moods/genres in `Explore`, and top-bar Search.
+- **Responsive Playback & Local Library:** Media3 / ExoPlayer playback with service-readiness waiting so quick track taps register cleanly, synchronized lyrics, 7-band DSP equalizer, sleep timer, playlists, local favourites, offline downloads, and local device audio folders.
+- **CasCade Wrapped & Multilingual Filtering:** Local-first analytics tracking real qualified listening duration and stable Music Age alongside language preferences (Tamil, English, Hindi, Malayalam, Telugu, Kannada, Punjabi, Bengali, Marathi, and global catalogues).
 
 ---
 
 ## Screenshots
 
-Authentic Android screenshots (`splash.png`, `startup.png`, `home.png`, `explore.png`, `artists.png`, `videos.png`, `library.png`, `settings.png`, `wrapped.png`) are showcased in the interactive gallery under [`web/public/screenshots/`](web/public/screenshots/README.md). Drop verified device captures into `web/public/screenshots/` to display them automatically across the official website gallery and hero preview.
+All captures below are real emulator/device screenshots from **CasCade v1.5.0**:
+
+| Home Feed | Frosted Mini-Player | Personalized Artists | Explore |
+|---|---|---|---|
+| <img src="web/public/screenshots/home.png" alt="CasCade Home" width="210" /> | <img src="web/public/screenshots/home_playing.png" alt="CasCade Mini-Player" width="210" /> | <img src="web/public/screenshots/artists.png" alt="CasCade Artists" width="210" /> | <img src="web/public/screenshots/explore.png" alt="CasCade Explore" width="210" /> |
+
+| Videos Tab | Library | Settings | Onboarding |
+|---|---|---|---|
+| <img src="web/public/screenshots/videos.png" alt="CasCade Videos" width="210" /> | <img src="web/public/screenshots/library.png" alt="CasCade Library" width="210" /> | <img src="web/public/screenshots/settings.png" alt="CasCade Settings" width="210" /> | <img src="web/public/screenshots/startup.png" alt="CasCade Onboarding" width="210" /> |
 
 ---
 
 ## Official Website (`web/`)
 
-The complete source code for **CasCade Official** lives in [`web/`](web/README.md) and includes:
+The official CasCade product website and API service live in [`web/`](web/README.md):
 
-- **Landing Sections:** Hero (`Music. Mood. Movement.`), About CasCade, Interactive Feature Showcase, Responsive Screenshot Gallery, What's New, Roadmap, FAQ, App Compatibility, and Contact.
-- **Download Center:** Version metadata, verified SHA-256 checksum & verification commands, mobile download QR code, share links, and release history.
-- **Backend & Admin Dashboard (`web/server/`):** Node.js 22+ API service + **Render PostgreSQL** (`web/server/database/0001_init.sql`) for download click/completion tracking, moderated user reviews, bug reports, feature suggestions, and HMAC-protected administrator authentication (`/admin`). *(Legacy Cloudflare Workers/D1 files are retained alongside during migration verification.)*
-
-*Note: Render Static Site, Web Service, and PostgreSQL Blueprint configuration lives in [`render.yaml`](render.yaml) and is documented in [`web/README.md`](web/README.md).*
+- **App-Inspired Signature Light Frontend (`web/src/`):** Frosted light glass aesthetic matching CasCade on Android, simplified to Navbar (`Home · Features · Screenshots · Download`), Hero preview, interactive Features showcase, responsive Screenshot Gallery with swipe and lightbox, clean APK Download section with QR code & SHA-256 checksum, and minimal Footer.
+- **Render Node.js + PostgreSQL API (`web/server/`):** Persistent PostgreSQL database (`web/server/database/0001_init.sql`) powering download click tracking, releases manifest, feedback/reviews management, and private HMAC-authenticated `/admin` dashboard routes deployed via [`render.yaml`](render.yaml).
 
 ---
 
@@ -62,9 +65,31 @@ The complete source code for **CasCade Official** lives in [`web/`](web/README.m
 | Layer | Technologies |
 |---|---|
 | **Android App (`app/`, `shared/`, `sharedUi/`)** | Kotlin, Jetpack Compose, Material 3, Media3 / ExoPlayer, Haze, Room / SharedPreferences, C++/NDK DSP |
-| **Official Website (`web/`)** | React 19, TypeScript, Vite, Tailwind CSS v4, React Router 7, Vitest, `qrcode` |
-| **Website API & DB (`web/server/`)** | Node.js 22 HTTP API, `pg` driver, **Render Managed PostgreSQL** ([`render.yaml`](render.yaml)) |
-| **Listen Together Server (`backend/`)** | Go, WebSockets (`render.yaml` deployment blueprint) |
+| **Official Website (`web/`)** | React 19, TypeScript, Vite 7, Tailwind CSS v4, React Router 7, Vitest, `qrcode` |
+| **Website API & DB (`web/server/`)** | Node.js 22 HTTP API, `pg`, `pg-mem` integration tests, **Render Managed PostgreSQL** ([`render.yaml`](render.yaml)) |
+| **Listen Together Server (`backend/`)** | Go, WebSockets ([`backend/README.md`](backend/README.md)) |
+
+---
+
+## Architecture
+
+- `app/` — Android Jetpack Compose client, Media3 playback service, adaptive/Liquid Glass UI, settings, onboarding, Wrapped analytics, and home-screen widget
+- `shared/` & `sharedUi/` — Kotlin Multiplatform domain models, catalogue repositories, sync/scrobbling clients, and shared UI primitives
+- `native/` — C++ audio DSP & spatial processing native bindings
+- `web/` — Official CasCade website (React + Vite Static Site) and `web/server/` (Node.js + PostgreSQL backend API)
+- `backend/` — Go real-time Listen Together synchronization server
+- `desktopApp/`, `webApp/`, `tv/`, `wearos/` — Multi-platform workspace targets preserved from upstream
+
+---
+
+## Download
+
+- **Latest Release:** [`CasCade v1.5.0` (ARM64 / `arm64-v8a`)](https://github.com/niranjanmardi/CasCADE/releases)
+- **Package ID:** `com.isaisambavam.app` (`versionCode: 54`)
+- **APK Filename:** `CasCade-v1.5.0-ARM64.apk` (`45,959,471` bytes / `43.83 MiB`)
+- **SHA-256:** `2C9BEF7A4AB4C892C857F9AF257A978C29A3423B4FC85F5DF4631A864AE1A92B`
+
+Sideloading on Android requires enabling *"Install unknown apps"* for your browser or file manager when prompted.
 
 ---
 
@@ -83,7 +108,7 @@ The complete source code for **CasCade Official** lives in [`web/`](web/README.m
    ```
    Output APK (`arm64-v8a`): `app/build/outputs/apk/prod/release/app-prod-arm64-v8a-release.apk`
 
-### Official Website (`web/`)
+### Official Website & API (`web/` & `web/server/`)
 
 1. Install dependencies (Node.js 22+ with Corepack):
    ```bash
@@ -93,22 +118,13 @@ The complete source code for **CasCade Official** lives in [`web/`](web/README.m
    ```
 2. Typecheck, test, and build:
    ```bash
-   corepack pnpm typecheck
-   corepack pnpm test
-   corepack pnpm build
+   corepack pnpm typecheck && corepack pnpm test && corepack pnpm build
    ```
-3. Deploy the Static Site, Node API, and PostgreSQL database on **Render** using [`render.yaml`](render.yaml) and [`web/README.md`](web/README.md).
-
----
-
-## Download
-
-- **Latest Release:** [`CasCade v1.5.0` (ARM64 / `arm64-v8a`)](https://github.com/niranjanmardi/CasCADE/releases)
-- **Package ID:** `com.isaisambavam.app` (`versionCode: 54`)
-- **APK Filename:** `CasCade-v1.5.0-ARM64.apk` (`45,959,471` bytes / `43.83 MiB`)
-- **SHA-256:** `2CBF87D3E4D4CBC24B0FF4AE88410A77794A2CAAEEA3C99D96A2EF007B29DCC4`
-
-Sideloading on Android requires enabling *"Install unknown apps"* for your browser or file manager when prompted.
+3. Verify the backend API:
+   ```bash
+   cd web/server
+   npm install && npm run typecheck && npm test && npm run build
+   ```
 
 ---
 

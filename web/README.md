@@ -11,25 +11,23 @@ Official website, APK Download Center, Release Updates, Screenshot Gallery, and 
 
 ## Project Overview & Features
 
-- **Render Static Site Frontend (`src/`):** Signature warm white, orange, and red glassmorphism aesthetic with CasCade waveform branding, animated hero preview, feature showcase (`Home`, `Explore`, `Artists`, `Videos`, `Library`, `CasCade Wrapped`), release updates, roadmap, compatibility details, interactive screenshot gallery, QR code & checksum download center, and expandable FAQ.
-- **Render Node.js + PostgreSQL API (`server/`):** Persistent PostgreSQL database (`server/database/0001_init.sql`) powering download analytics, moderated user reviews, bug reports, feature requests, and HMAC-protected administrator endpoints (`/admin`).
-- *(Legacy Cloudflare Workers/D1 files under `backend/`, `functions/`, and `wrangler.toml` are temporarily retained alongside the verified Render implementation during migration.)*
+- **Render Static Site Frontend (`src/`):** Clean Signature Light & frosted Liquid Glass aesthetic matching the Android app, featuring Hero preview, interactive Features showcase, responsive Screenshot Gallery with genuine Android captures, and verified Download center with QR code & SHA-256 checksum.
+- **Render Node.js + PostgreSQL API (`server/`):** Persistent PostgreSQL database (`server/database/0001_init.sql`) powering download click/completion tracking, moderated user reviews, bug reports, feature requests, and private HMAC-protected administrator endpoints (`/admin`).
 
 ---
 
-## Screenshots Setup (`public/screenshots/`)
+## Screenshots (`public/screenshots/`)
 
-Drop authentic Android screenshots of CasCade v1.5.0 into `public/screenshots/` using these exact filenames:
+Verified Android screenshots of CasCade v1.5.0 included in `public/screenshots/`:
 
-- `splash.png` — Splash Screen
-- `startup.png` — Personalized Startup Animation
-- `home.png` — Dynamic Bento Home
-- `explore.png` — Explore
-- `artists.png` — Artists
-- `videos.png` — Videos
-- `library.png` — Library
-- `settings.png` — Settings
-- `wrapped.png` — CasCade Wrapped
+- `home.png` — Dynamic Bento Home (Light Theme + Liquid Glass)
+- `home_playing.png` — Home Feed with Frosted Mini-Player
+- `artists.png` — Personalized Artists Tab
+- `explore.png` — Explore Moods & Genres
+- `videos.png` — Dedicated Music Videos Tab
+- `library.png` — Library & Offline Folders
+- `settings.png` — Organized Settings
+- `startup.png` — First-Time Onboarding Welcome
 
 See [`public/screenshots/README.md`](public/screenshots/README.md) for details.
 

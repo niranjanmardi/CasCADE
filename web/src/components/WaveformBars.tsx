@@ -13,7 +13,7 @@ export function WaveformBars({ compact = false, className = '' }: WaveformBarsPr
       {bars.map((height, idx) => (
         <span
           key={idx}
-          className="animate-wave-bar block rounded-full bg-gradient-to-b from-[#DDD6FE] via-[#8B5CF6] to-[#6D28D9]"
+          className="animate-wave-bar block rounded-full bg-gradient-to-b from-[#FF9500] via-[#FF6B00] to-[#FF3B30]"
           style={{
             width: compact ? 3 : 4.5,
             height,

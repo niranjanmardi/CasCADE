@@ -467,7 +467,7 @@ object AppSettings {
     val equalizerPreset = MutableStateFlow(EqualizerPreset.FLAT)
 
     val playbackSpeed = MutableStateFlow(1.0f)
-    val themeMode = MutableStateFlow(ThemeMode.SYSTEM)
+    val themeMode = MutableStateFlow(ThemeMode.LIGHT)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
 
     /** Keep playing similar music once the queue runs out. */
@@ -570,7 +570,7 @@ object AppSettings {
     val disableBlendEffects = MutableStateFlow(false)
 
     /** Real backdrop-sampled glass (blur, lens refraction) on the floating nav bar, Android 12+ only. */
-    val liquidGlass = MutableStateFlow(false)
+    val liquidGlass = MutableStateFlow(true)
 
     /**
      * Frosts the glass instead of refracting it, for phones the lens shader is too
@@ -1127,7 +1127,7 @@ object AppSettings {
         equalizerPreset.value = EqualizerPreset.matching(equalizerBands.value)
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
         val storedThemeRaw = prefs.getString(KEY_THEME, null)
-        val migratedTheme = if (storedThemeRaw == null) ThemeMode.SYSTEM else ThemeMode.migrate(storedThemeRaw)
+        val migratedTheme = if (storedThemeRaw == null) ThemeMode.LIGHT else ThemeMode.migrate(storedThemeRaw)
         themeMode.value = migratedTheme
         if (storedThemeRaw != null && storedThemeRaw != migratedTheme.name) {
             prefs.edit().putString(KEY_THEME, migratedTheme.name).apply()
@@ -1170,7 +1170,7 @@ object AppSettings {
             SplashMode.valueOf(prefs.getString(KEY_SPLASH_MODE, null) ?: SplashMode.CINEMATIC.name)
         }.getOrDefault(SplashMode.CINEMATIC)
         disableBlendEffects.value = prefs.getBoolean(KEY_DISABLE_BLEND_EFFECTS, false)
-        liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, false)
+        liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, true)
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
         progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, false)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)

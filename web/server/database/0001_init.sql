@@ -112,40 +112,10 @@ INSERT INTO releases (
   'CasCade-v1.5.0-ARM64.apk',
   'https://github.com/niranjanmardi/CasCADE/releases/download/v1.5.0/CasCade-v1.5.0-ARM64.apk',
   45959471,
-  '2CBF87D3E4D4CBC24B0FF4AE88410A77794A2CAAEEA3C99D96A2EF007B29DCC4',
-  'Personalized animated startup sequence; Dynamic Bento Home feed; Dedicated Artists & Videos tabs; 5-tab navigation (Home, Explore, Artists, Videos, Library) with top-bar Search.',
+  '2C9BEF7A4AB4C892C857F9AF257A978C29A3423B4FC85F5DF4631A864AE1A92B',
+  'Signature Light theme & Liquid Glass defaults; Personalized animated startup sequence; Dynamic Bento Home feed; Dedicated Artists & Videos tabs; Hardened playback initialization; 5-tab navigation (Home, Explore, Artists, Videos, Library).',
   '2026-12-19',
   1,
   1
-),
-(
-  '1.4.0',
-  52,
-  'Android',
-  'arm64-v8a',
-  'com.isaisambavam.app',
-  'CasCade-v1.4.0-ARM64.apk',
-  'https://github.com/niranjanmardi/CasCADE/releases/download/v1.4.0/CasCade-v1.4.0-ARM64.apk',
-  45925927,
-  'HISTORICAL_RELEASE_VERIFY_ASSET',
-  'Elastic CasCade pull-to-refresh gesture, home recommendation persistence fixes, and Wrapped Listening Age stability improvements.',
-  '2026-12-18',
-  1,
-  0
-),
-(
-  '1.3.3',
-  48,
-  'Android',
-  'arm64-v8a',
-  'com.isaisambavam.app',
-  'CasCade-v1.3.3-ARM64.apk',
-  'https://github.com/niranjanmardi/CasCADE/releases/download/v1.3.3/CasCade-v1.3.3-ARM64.apk',
-  45925903,
-  'HISTORICAL_RELEASE_VERIFY_ASSET',
-  'First-time animated onboarding flow with Name, Age, and Favourite Artist selection driving Home feed personalization.',
-  '2026-12-18',
-  1,
-  0
 )
 ON CONFLICT (version) DO NOTHING;

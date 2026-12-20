@@ -1,15 +1,14 @@
 @import "tailwindcss";
 
 :root {
-  --cascade-bg: #09090d;
-  --cascade-surface: #12121a;
-  --cascade-surface-elevated: #181824;
-  --cascade-border: rgba(255, 255, 255, 0.08);
-  --cascade-purple: #8b5cf6;
-  --cascade-purple-deep: #7c3aed;
-  --cascade-lavender: #c4b5fd;
-  --cascade-ink: #f4f4f5;
-  --cascade-muted: #a1a1aa;
+  --cascade-bg: #fff7f2;
+  --cascade-surface: rgba(255, 255, 255, 0.78);
+  --cascade-surface-strong: rgba(255, 255, 255, 0.94);
+  --cascade-border: rgba(28, 28, 30, 0.09);
+  --cascade-orange: #ff6b00;
+  --cascade-red: #ff3b30;
+  --cascade-ink: #1c1c1e;
+  --cascade-muted: #5e5e64;
 }
 
 html {
@@ -17,16 +16,17 @@ html {
   font-family: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background-color: var(--cascade-bg);
   color: var(--cascade-ink);
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
   background:
-    radial-gradient(circle at 12% 8%, rgba(139, 92, 246, 0.14), transparent 38%),
-    radial-gradient(circle at 88% 18%, rgba(109, 40, 217, 0.10), transparent 36%),
-    #09090d;
+    radial-gradient(circle at 10% 4%, rgba(255, 173, 104, 0.34), transparent 38%),
+    radial-gradient(circle at 90% 14%, rgba(255, 101, 85, 0.18), transparent 36%),
+    radial-gradient(circle at 50% 92%, rgba(255, 149, 0, 0.12), transparent 46%),
+    #fff7f2;
   color: var(--cascade-ink);
   -webkit-font-smoothing: antialiased;
 }
@@ -36,28 +36,33 @@ body {
 }
 
 .surface-card {
-  background: linear-gradient(180deg, rgba(24, 24, 34, 0.92) 0%, rgba(17, 17, 24, 0.96) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 20px 44px -24px rgba(0, 0, 0, 0.85);
+  background: var(--cascade-surface);
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  border: 1px solid var(--cascade-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 20px 44px -26px rgba(120, 46, 16, 0.18);
 }
 
 .cascade-gradient-text {
-  background: linear-gradient(110deg, #ffffff 0%, #ddd6fe 52%, #a78bfa 100%);
+  background: linear-gradient(110deg, #1c1c1e 0%, #c83316 58%, #ff6b00 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
 .cascade-btn-primary {
-  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+  background: linear-gradient(135deg, #ff6b00 0%, #ff3b30 100%);
   color: #ffffff;
-  box-shadow: 0 12px 26px -10px rgba(124, 58, 237, 0.65);
-  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+  box-shadow: 0 14px 28px -12px rgba(255, 59, 48, 0.45);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
 }
 
 .cascade-btn-primary:hover {
   transform: translateY(-1px);
-  box-shadow: 0 16px 32px -10px rgba(139, 92, 246, 0.8);
+  filter: brightness(1.03);
+  box-shadow: 0 18px 34px -12px rgba(255, 59, 48, 0.56);
 }
 
 @keyframes waveBounce {
