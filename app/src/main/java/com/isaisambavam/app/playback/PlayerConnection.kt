@@ -85,6 +85,7 @@ data class PlayerState(
      */
     val durationMs: Long = 0L,
     val error: String? = null,
+    val playbackState: Int = Player.STATE_IDLE,
     /** True while ExoPlayer is buffering — including our own stream-URL resolution. */
     val isLoading: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
@@ -469,6 +470,7 @@ fun rememberPlayerState(controller: MediaController?): PlayerState {
                 isPlaying = playing,
                 durationMs = player.duration.coerceAtLeast(0L),
                 error = error,
+                playbackState = player.playbackState,
                 isLoading = player.playbackState == Player.STATE_BUFFERING,
                 repeatMode = player.repeatMode,
                 queue = queueSnapshot,
@@ -527,14 +529,31 @@ fun rememberPlayerState(controller: MediaController?): PlayerState {
                 if (authoritativeQueueChange) queueTierOverrides.clear()
                 authoritativeQueueChange = false
                 val rebuildQueue = queueChanged.also { queueChanged = false }
+                val clearedError = if (p.playerError == null &&
+                    (p.isPlaying ||
+                        p.playbackState == Player.STATE_READY ||
+                        events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION))
+                ) {
+                    null
+                } else {
+                    state.error
+                }
                 sync(
-                    error = state.error,
+                    error = clearedError,
                     rebuildQueue = rebuildQueue,
                     refreshCurrentQueueItem = events.contains(Player.EVENT_MEDIA_METADATA_CHANGED),
                 )
             }
             override fun onPlayerErrorChanged(error: androidx.media3.common.PlaybackException?) {
-                sync(error?.let { "Playback failed: ${it.errorCodeName}" })
+                sync(
+                    error?.let {
+                        PlaybackRecoveryPolicy.formatPlaybackError(
+                            errorCode = it.errorCode,
+                            errorCodeName = it.errorCodeName,
+                            httpStatus = PlaybackRecoveryPolicy.extractHttpStatusCode(it),
+                        )
+                    },
+                )
             }
         }
         player.addListener(listener)

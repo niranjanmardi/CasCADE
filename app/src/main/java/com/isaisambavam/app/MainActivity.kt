@@ -1566,6 +1566,9 @@ private fun ISAISambavamApp(
         delay(3_000)
         if (queueNotice?.id == shown.id) queueNotice = null
     }
+    LaunchedEffect(player.error) {
+        player.error?.let(showQueueNotice)
+    }
     // Why a control did nothing, on the same strip above the mini player that
     // already answers "added to queue". Reached from every surface that had a
     // control taken away — see [ListenTogether.State.controlsLocked].
@@ -1605,6 +1608,14 @@ private fun ISAISambavamApp(
             } else if (c.isPlaying) {
                 c.pause()
             } else {
+                if (com.isaisambavam.app.playback.PlaybackRecoveryPolicy.shouldPrepareOnManualTransport(
+                        playbackState = c.playbackState,
+                        hasError = c.playerError != null,
+                        mediaItemCount = c.mediaItemCount,
+                    )
+                ) {
+                    c.prepare()
+                }
                 c.play()
             }
         }

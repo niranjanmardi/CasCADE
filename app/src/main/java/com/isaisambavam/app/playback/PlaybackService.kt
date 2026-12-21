@@ -924,6 +924,151 @@ class PlaybackService : MediaLibraryService() {
     private var queueUndoInvalidationRevision = 0L
     private var queueUndoMutationSettled: CompletableDeferred<Unit>? = null
 
+    private var recoveryJob: Job? = null
+    private val recoveryGuard = PlaybackRecoveryPolicy.StaleOperationGuard()
+    private var lastErrorWasNetwork = false
+    private var bufferingWatchdogJob: Job? = null
+    private var bufferingStartedAtMs = 0L
+    private var lastObservedPlaybackState = Player.STATE_IDLE
+    private var networkCallback: android.net.ConnectivityManager.NetworkCallback? = null
+    @Volatile
+    private var wasOfflineForPlayback = false
+
+    private fun cancelPendingRecovery(clearNetworkFlag: Boolean = false) {
+        recoveryGuard.invalidate()
+        recoveryJob?.cancel()
+        recoveryJob = null
+        if (clearNetworkFlag) lastErrorWasNetwork = false
+    }
+
+    private fun cancelBufferingWatchdog() {
+        bufferingWatchdogJob?.cancel()
+        bufferingWatchdogJob = null
+    }
+
+    private fun startBufferingWatchdog(exoPlayer: ExoPlayer) {
+        cancelBufferingWatchdog()
+        if (exoPlayer.playbackState != Player.STATE_BUFFERING || !exoPlayer.playWhenReady) return
+        val watchId = exoPlayer.currentMediaItem?.mediaId ?: return
+        val watchTitle = exoPlayer.currentMediaItem?.mediaMetadata?.title?.toString().orEmpty()
+        var stallOriginMs = SystemClock.elapsedRealtime()
+        var lastBufferedMs = exoPlayer.bufferedPosition.coerceAtLeast(0L)
+        var lastPosMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+        bufferingStartedAtMs = stallOriginMs
+        TrackLog.d(
+            "ISAISambavam",
+            "buffering started for $watchId ('$watchTitle') at pos=${lastPosMs}ms buf=${lastBufferedMs}ms",
+            about = watchId,
+        )
+        bufferingWatchdogJob = scope.launch(TrackLog.about(watchId)) {
+            while (true) {
+                delay(BUFFERING_WATCHDOG_POLL_MS)
+                val currentPlayer = this@PlaybackService.player ?: break
+                if (currentPlayer !== exoPlayer) break
+                if (currentPlayer.playbackState != Player.STATE_BUFFERING || !currentPlayer.playWhenReady) break
+                if (currentPlayer.currentMediaItem?.mediaId != watchId) break
+
+                val nowMs = SystemClock.elapsedRealtime()
+                val curBuf = currentPlayer.bufferedPosition.coerceAtLeast(0L)
+                val curPos = currentPlayer.currentPosition.coerceAtLeast(0L)
+                when (
+                    PlaybackRecoveryPolicy.evaluateBufferingStall(
+                        elapsedBufferingMs = nowMs - stallOriginMs,
+                        currentBufferedMs = curBuf,
+                        lastBufferedMs = lastBufferedMs,
+                        currentPositionMs = curPos,
+                        lastPositionMs = lastPosMs,
+                        stallTimeoutMs = BUFFERING_STALL_TIMEOUT_MS,
+                    )
+                ) {
+                    PlaybackRecoveryPolicy.StallDecision.ADVANCING -> {
+                        stallOriginMs = nowMs
+                        lastBufferedMs = curBuf
+                        lastPosMs = curPos
+                    }
+                    PlaybackRecoveryPolicy.StallDecision.WAITING -> Unit
+                    PlaybackRecoveryPolicy.StallDecision.STALLED -> {
+                        val totalBufferingMs = nowMs - bufferingStartedAtMs
+                        TrackLog.w(
+                            "ISAISambavam",
+                            "buffering stall timeout after ${totalBufferingMs}ms for $watchId ('$watchTitle') " +
+                                "at pos=${curPos}ms buf=${curBuf}ms",
+                            about = watchId,
+                        )
+                        val synthetic = PlaybackException(
+                            "Buffering stalled after ${totalBufferingMs}ms",
+                            java.net.SocketTimeoutException("Buffering watchdog timed out"),
+                            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+                        )
+                        recoverFrom(synthetic, currentPlayer)
+                        break
+                    }
+                }
+            }
+        }
+    }
+
+    private fun prepareAfterManualTransport(target: Player, wasIdleOrError: Boolean, action: String) {
+        val current = target.currentMediaItem
+        val songId = current?.mediaId
+        val songTitle = current?.mediaMetadata?.title?.toString().orEmpty()
+        TrackLog.d(
+            "ISAISambavam",
+            "manual $action -> index=${target.currentMediaItemIndex} count=${target.mediaItemCount} " +
+                "songId=$songId title='$songTitle' wasIdleOrError=$wasIdleOrError state=${PlaybackRecoveryPolicy.stateName(target.playbackState)}",
+            about = songId,
+        )
+        if (wasIdleOrError || PlaybackRecoveryPolicy.shouldPrepareOnManualTransport(
+                playbackState = target.playbackState,
+                hasError = target.playerError != null,
+                mediaItemCount = target.mediaItemCount,
+            )
+        ) {
+            if (target.mediaItemCount > 0) {
+                target.prepare()
+                target.playWhenReady = true
+            }
+        }
+    }
+
+    private fun registerPlaybackNetworkCallback() {
+        val cm = getSystemService(android.net.ConnectivityManager::class.java) ?: return
+        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onLost(network: android.net.Network) {
+                if (AudioCache.isOffline()) {
+                    wasOfflineForPlayback = true
+                    TrackLog.w("ISAISambavam", "network connection lost while playback service active")
+                }
+            }
+
+            override fun onAvailable(network: android.net.Network) {
+                if (!wasOfflineForPlayback) return
+                wasOfflineForPlayback = false
+                scope.launch(Dispatchers.Main) {
+                    val exoPlayer = this@PlaybackService.player ?: return@launch
+                    val item = exoPlayer.currentMediaItem ?: return@launch
+                    if (exoPlayer.playbackState == Player.STATE_IDLE &&
+                        exoPlayer.playWhenReady &&
+                        lastErrorWasNetwork
+                    ) {
+                        val resumePos = exoPlayer.currentPosition.coerceAtLeast(0L)
+                        TrackLog.d(
+                            "ISAISambavam",
+                            "network restored; auto-resuming ${item.mediaId} at ${resumePos}ms",
+                            about = item.mediaId,
+                        )
+                        lastErrorWasNetwork = false
+                        recoveries.remove(item.mediaId)
+                        exoPlayer.seekTo(exoPlayer.currentMediaItemIndex, resumePos)
+                        exoPlayer.prepare()
+                    }
+                }
+            }
+        }
+        networkCallback = callback
+        runCatching { cm.registerDefaultNetworkCallback(callback) }
+    }
+
     private var favoriteActionJob: Job? = null
     private var stationActionJob: Job? = null
     private var autoplayLoadJob: Job? = null
@@ -1090,6 +1235,13 @@ class PlaybackService : MediaLibraryService() {
             if (!playWhenReady && reason != Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
                 crossfade?.cancelAutoMixVisual()
             }
+            player?.let { active ->
+                if (playWhenReady && active.playbackState == Player.STATE_BUFFERING) {
+                    startBufferingWatchdog(active)
+                } else if (!playWhenReady) {
+                    cancelBufferingWatchdog()
+                }
+            }
             // Something started the phone's own player while a receiver is the
             // speaker — an internal path, since the session player's door
             // already sends a listener's play to the receiver. The phone goes
@@ -1210,6 +1362,30 @@ class PlaybackService : MediaLibraryService() {
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
             val exoPlayer = player ?: return
+            val prevState = lastObservedPlaybackState
+            lastObservedPlaybackState = state
+            val bufferedElapsedMs = if (prevState == Player.STATE_BUFFERING && bufferingStartedAtMs > 0L) {
+                (SystemClock.elapsedRealtime() - bufferingStartedAtMs).coerceAtLeast(0L)
+            } else {
+                0L
+            }
+            val currentItem = exoPlayer.currentMediaItem
+            TrackLog.d(
+                "ISAISambavam",
+                "state ${PlaybackRecoveryPolicy.stateName(prevState)} -> ${PlaybackRecoveryPolicy.stateName(state)} " +
+                    "songId=${currentItem?.mediaId} title='${currentItem?.mediaMetadata?.title}' " +
+                    "idx=${exoPlayer.currentMediaItemIndex} playWhenReady=${exoPlayer.playWhenReady}" +
+                    if (bufferedElapsedMs > 0L) " bufDur=${bufferedElapsedMs}ms" else "",
+                about = currentItem?.mediaId,
+            )
+            when (state) {
+                Player.STATE_BUFFERING -> startBufferingWatchdog(exoPlayer)
+                Player.STATE_READY -> {
+                    cancelBufferingWatchdog()
+                    lastErrorWasNetwork = false
+                }
+                else -> cancelBufferingWatchdog()
+            }
             if (state == Player.STATE_ENDED) {
                 SleepTimer.cancel()
                 // The queue ran dry, so no transition will ever close the last
@@ -1904,7 +2080,14 @@ class PlaybackService : MediaLibraryService() {
             MusicOnlyPlayback.holdingFactory(AudioCache.playbackFactory(defaultDataSourceFactory)),
             DsdExtractorsFactory(),
         )
-            .setLoadErrorHandlingPolicy(PermanentAwareLoadErrorPolicy())
+            .setLoadErrorHandlingPolicy(
+                PermanentAwareLoadErrorPolicy { uri ->
+                    mediaIdIn(uri)?.let { id ->
+                        StreamChoice.forget(id)
+                        uri.getQueryParameter("v")?.let(StreamChoice::forget)
+                    }
+                },
+            )
         // The watch, when it is the speaker, reads tracks through this same chain.
         WearBridge.attachStreams(AudioCache.playbackFactory(defaultDataSourceFactory))
 
@@ -2003,6 +2186,7 @@ class PlaybackService : MediaLibraryService() {
 
         reportProgress()
         watchDirectWindow()
+        registerPlaybackNetworkCallback()
 
         val controller = createCrossfadeController()
         crossfade = controller
@@ -2053,6 +2237,19 @@ class PlaybackService : MediaLibraryService() {
         player,
         crossfade,
         onUserIntent = { invalidateQueueUndo(); partySync?.onLocalIntent() },
+        onManualTransportReset = { clearAll ->
+            cancelPendingRecovery(clearNetworkFlag = clearAll)
+            cancelBufferingWatchdog()
+            if (clearAll) {
+                this.player?.currentMediaItem?.mediaId?.let(recoveries::remove)
+            }
+        },
+        onPrepareIfIdle = ::prepareAfterManualTransport,
+        onAutoplayKickIfNeeded = { live ->
+            if (live is ExoPlayer && live === this.player) {
+                loadAutoplayForCurrentTrack()
+            }
+        },
         onQueueUndoRouteChanged = { queueUndoRouteRevision++; invalidateQueueUndo() },
         deferPlayToParty = { partySync?.shouldDeferPlay() == true },
         lockedTransport = { playing -> partySync?.onLockedTransport(playing) == true },
@@ -4659,9 +4856,21 @@ class PlaybackService : MediaLibraryService() {
      * Everything else keeps the default behaviour, which is right: a shaped
      * response or a dropped connection is worth another go.
      */
-    private class PermanentAwareLoadErrorPolicy : DefaultLoadErrorHandlingPolicy() {
+    private class PermanentAwareLoadErrorPolicy(
+        private val onUrlRefused: (Uri) -> Unit = {},
+    ) : DefaultLoadErrorHandlingPolicy() {
         override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
             if (isPermanent(loadErrorInfo.exception)) return C.TIME_UNSET
+            val httpStatus = PlaybackRecoveryPolicy.extractHttpStatusCode(loadErrorInfo.exception)
+            if (httpStatus != null && PlaybackRecoveryPolicy.isRefusalHttpStatus(httpStatus)) {
+                val refusedUri = loadErrorInfo.loadEventInfo.uri
+                TrackLog.w(
+                    "ISAISambavam",
+                    "load error fail-fast on HTTP $httpStatus for ${PlaybackRecoveryPolicy.redactUrlForLog(refusedUri.toString())}",
+                )
+                onUrlRefused(refusedUri)
+                return C.TIME_UNSET
+            }
             return super.getRetryDelayMsFor(loadErrorInfo)
         }
 
@@ -4743,16 +4952,21 @@ class PlaybackService : MediaLibraryService() {
     private fun recoverFrom(error: PlaybackException, player: ExoPlayer) {
         val item = player.currentMediaItem ?: return
         val mediaId = item.mediaId
+        val songTitle = item.mediaMetadata.title?.toString().orEmpty()
         val uri = item.localConfiguration?.uri
         val position = player.currentPosition.coerceAtLeast(0L)
         val attempts = recoveries.getOrDefault(mediaId, 0) + 1
         recoveries[mediaId] = attempts
+        val httpStatus = PlaybackRecoveryPolicy.extractHttpStatusCode(error)
         TrackLog.w(
             "ISAISambavam",
-            "playback failed for $mediaId at ${position}ms (${error.errorCodeName}), attempt $attempts",
+            "playback failed for $mediaId ('$songTitle') at ${position}ms " +
+                "code=${error.errorCodeName}(${error.errorCode}) http=${httpStatus ?: "none"} " +
+                "source=${PlaybackRecoveryPolicy.redactUrlForLog(uri?.toString())} attempt=$attempts",
             error,
             about = mediaId,
         )
+        cancelBufferingWatchdog()
         // A local file that is not there is the one failure retrying cannot
         // touch, and the only one where the fix is to stop asking for the file.
         //
@@ -4890,11 +5104,16 @@ class PlaybackService : MediaLibraryService() {
         // Read now, not after the delay: it describes the failure, and the
         // connection may be back by then.
         val networkFault = isNetworkFault(error)
-        scope.launch(TrackLog.about(mediaId)) {
+        lastErrorWasNetwork = networkFault
+        recoveryJob?.cancel()
+        val token = recoveryGuard.nextToken()
+        recoveryJob = scope.launch(TrackLog.about(mediaId)) {
             // Long enough for the released source to let go of the cache keys
             // about to be removed, short enough to read as a stutter.
             delay(RECOVERY_DELAY_MS)
+            if (!recoveryGuard.isCurrent(token)) return@launch
             uri?.let { withContext(Dispatchers.IO) { AudioCache.discard(it, keepComplete = networkFault) } }
+            if (!recoveryGuard.isCurrent(token)) return@launch
             // The bytes go even when nothing is going to be prepared after
             // them. A half-filled entry whose owner has just been forgotten is
             // the seam this file's [StreamChoice] note is about: the next play
@@ -4910,14 +5129,18 @@ class PlaybackService : MediaLibraryService() {
                 // is what the report describes and what "it was stuck on my
                 // phone too" means. Moving on is the only honest answer.
                 skipReason(verdict, error, neverStarted, attempts)?.let { reason ->
-                    withContext(Dispatchers.Main) { skipPastUnplayable(mediaId, reason) }
+                    withContext(Dispatchers.Main) {
+                        if (!recoveryGuard.isCurrent(token)) return@withContext
+                        skipPastUnplayable(mediaId, reason)
+                    }
                 }
                 return@launch
             }
             withContext(Dispatchers.Main) {
+                if (!recoveryGuard.isCurrent(token)) return@withContext
                 val player = this@PlaybackService.player ?: return@withContext
                 if (player.currentMediaItem?.mediaId != mediaId) return@withContext
-                TrackLog.d("ISAISambavam", "retrying $mediaId from ${position}ms")
+                TrackLog.d("ISAISambavam", "retrying $mediaId from ${position}ms (token=$token)")
                 // Claimed before the seek, so the transition it may fire is
                 // recognised as this retry rather than read as a fresh start and
                 // handed a fresh attempt budget.
@@ -8679,6 +8902,14 @@ class PlaybackService : MediaLibraryService() {
         CastController.detach(castPlayback)
         castPlayback.release()
         closeAudioEffectSession()
+        networkCallback?.let { cb ->
+            networkCallback = null
+            runCatching {
+                getSystemService(android.net.ConnectivityManager::class.java)?.unregisterNetworkCallback(cb)
+            }
+        }
+        cancelPendingRecovery(clearNetworkFlag = true)
+        cancelBufferingWatchdog()
         bluetoothTracker.stop()
         audioManager?.unregisterAudioDeviceCallback(outputDeviceCallback)
         partySync?.stop()
@@ -8907,6 +9138,9 @@ class PlaybackService : MediaLibraryService() {
          * a listener's action from its own corrections. See [PartySync].
          */
         private val onUserIntent: () -> Unit,
+        private val onManualTransportReset: (clearRetryBudget: Boolean) -> Unit,
+        private val onPrepareIfIdle: (Player, Boolean, String) -> Unit,
+        private val onAutoplayKickIfNeeded: (Player) -> Unit,
         /** @see PartySync.shouldDeferPlay */
         private val deferPlayToParty: () -> Boolean,
         /** @see PartySync.onLockedTransport */
@@ -9229,6 +9463,7 @@ class PlaybackService : MediaLibraryService() {
             // [PartySync.onLockedTransport], which owns that catch-up.
             if (lockedTransport(true)) return
             onUserIntent()
+            onManualTransportReset(true)
             // Held back only when a party will schedule the start for everyone
             // at once — see [PartySync.shouldDeferPlay], which starts the player
             // itself on the party's instant, and starts it anyway if the party
@@ -9237,6 +9472,14 @@ class PlaybackService : MediaLibraryService() {
             if (cast.active) {
                 cast.play()
                 return
+            }
+            if (PlaybackRecoveryPolicy.shouldPrepareOnManualTransport(
+                    playbackState = wrappedPlayer.playbackState,
+                    hasError = wrappedPlayer.playerError != null,
+                    mediaItemCount = wrappedPlayer.mediaItemCount,
+                )
+            ) {
+                wrappedPlayer.prepare()
             }
             super.play()
         }
@@ -9340,31 +9583,53 @@ class PlaybackService : MediaLibraryService() {
         override fun seekToPrevious() {
             if (locked()) return
             onAutoMixInterruptingIntent()
+            onManualTransportReset(true)
             if (cast.active) {
                 castPrevious()
                 return
             }
+            val wasIdleOrError = PlaybackRecoveryPolicy.shouldPrepareOnManualTransport(
+                wrappedPlayer.playbackState,
+                wrappedPlayer.playerError != null,
+                wrappedPlayer.mediaItemCount,
+            )
             super.seekToPrevious()
+            onPrepareIfIdle(wrappedPlayer, wasIdleOrError, "previous")
         }
 
         override fun seekToDefaultPosition() {
             if (locked()) return
             onAutoMixInterruptingIntent()
+            onManualTransportReset(true)
             if (cast.active) {
                 cast.seekTo(0L)
                 return
             }
+            val wasIdleOrError = PlaybackRecoveryPolicy.shouldPrepareOnManualTransport(
+                wrappedPlayer.playbackState,
+                wrappedPlayer.playerError != null,
+                wrappedPlayer.mediaItemCount,
+            )
             super.seekToDefaultPosition()
+            onPrepareIfIdle(wrappedPlayer, wasIdleOrError, "seekDefault")
         }
 
         override fun seekToDefaultPosition(mediaItemIndex: Int) {
             if (locked()) return
             onAutoMixInterruptingIntent()
+            onManualTransportReset(true)
+            val wasIdleOrError = PlaybackRecoveryPolicy.shouldPrepareOnManualTransport(
+                wrappedPlayer.playbackState,
+                wrappedPlayer.playerError != null,
+                wrappedPlayer.mediaItemCount,
+            )
             super.seekToDefaultPosition(mediaItemIndex)
+            onPrepareIfIdle(wrappedPlayer, wasIdleOrError, "seekDefaultIndex")
         }
 
         override fun setMediaItems(mediaItems: List<MediaItem>, resetPosition: Boolean) {
             if (locked()) return
+            onManualTransportReset(true)
             onAutoMixInterruptingIntent()
             super.setMediaItems(mediaItems, resetPosition)
         }
@@ -9375,6 +9640,7 @@ class PlaybackService : MediaLibraryService() {
             startPositionMs: Long,
         ) {
             if (locked()) return
+            onManualTransportReset(true)
             onAutoMixInterruptingIntent()
             super.setMediaItems(mediaItems, startIndex, startPositionMs)
         }
@@ -9451,6 +9717,7 @@ class PlaybackService : MediaLibraryService() {
         override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
             if (locked()) return
             onUserIntent()
+            onManualTransportReset(true)
             crossfade.onSkipRequested()
             if (mediaItemIndex !in 0 until wrappedPlayer.mediaItemCount) return
             // The track already on the receiver: a position in it is the
@@ -9459,8 +9726,14 @@ class PlaybackService : MediaLibraryService() {
                 cast.seekTo(positionMs)
                 return
             }
+            val wasIdleOrError = PlaybackRecoveryPolicy.shouldPrepareOnManualTransport(
+                wrappedPlayer.playbackState,
+                wrappedPlayer.playerError != null,
+                wrappedPlayer.mediaItemCount,
+            )
             if (mediaItemIndex <= wrappedPlayer.currentMediaItemIndex) {
                 wrappedPlayer.seekTo(mediaItemIndex, positionMs)
+                onPrepareIfIdle(wrappedPlayer, wasIdleOrError, "seekIndex")
                 return
             }
             // A direct choice of a later queue row bypasses items between
@@ -9475,8 +9748,9 @@ class PlaybackService : MediaLibraryService() {
                 wrappedPlayer,
                 mediaItemIndex,
                 positionMs = positionMs,
-                play = false,
+                play = wasIdleOrError,
             )
+            onPrepareIfIdle(wrappedPlayer, wasIdleOrError, "jumpIndex")
         }
 
         /**
@@ -9489,6 +9763,7 @@ class PlaybackService : MediaLibraryService() {
             if (locked()) return false
             if (index !in 0 until wrappedPlayer.currentMediaItemIndex) return false
             onUserIntent()
+            onManualTransportReset(true)
             crossfade.onSkipRequested()
             return QueueCoordinator.replayFromHistory(wrappedPlayer, index)
         }
@@ -9496,26 +9771,61 @@ class PlaybackService : MediaLibraryService() {
         override fun seekToPreviousMediaItem() {
             if (locked()) return
             onUserIntent()
+            onManualTransportReset(true)
             crossfade.onSkipRequested()
             if (cast.active) {
                 castPrevious()
                 return
             }
+            val wasIdleOrError = PlaybackRecoveryPolicy.shouldPrepareOnManualTransport(
+                wrappedPlayer.playbackState,
+                wrappedPlayer.playerError != null,
+                wrappedPlayer.mediaItemCount,
+            )
             wrappedPlayer.seekToPrevious()
+            onPrepareIfIdle(wrappedPlayer, wasIdleOrError, "previousItem")
         }
 
         override fun seekToNextMediaItem() {
             if (locked()) return
             onUserIntent()
+            onManualTransportReset(true)
             crossfade.onSkipRequested()
+            val wasIdleOrError = PlaybackRecoveryPolicy.shouldPrepareOnManualTransport(
+                wrappedPlayer.playbackState,
+                wrappedPlayer.playerError != null,
+                wrappedPlayer.mediaItemCount,
+            )
+            if (!wrappedPlayer.hasNextMediaItem()) {
+                TrackLog.d(
+                    "ISAISambavam",
+                    "next requested at queue end idx=${wrappedPlayer.currentMediaItemIndex} count=${wrappedPlayer.mediaItemCount}",
+                )
+                onAutoplayKickIfNeeded(wrappedPlayer)
+            }
             wrappedPlayer.seekToNextMediaItem()
+            onPrepareIfIdle(wrappedPlayer, wasIdleOrError, "nextItem")
         }
 
         override fun seekToNext() {
             if (locked()) return
             onUserIntent()
+            onManualTransportReset(true)
             crossfade.onSkipRequested()
+            val wasIdleOrError = PlaybackRecoveryPolicy.shouldPrepareOnManualTransport(
+                wrappedPlayer.playbackState,
+                wrappedPlayer.playerError != null,
+                wrappedPlayer.mediaItemCount,
+            )
+            if (!wrappedPlayer.hasNextMediaItem()) {
+                TrackLog.d(
+                    "ISAISambavam",
+                    "seekToNext at queue end idx=${wrappedPlayer.currentMediaItemIndex} count=${wrappedPlayer.mediaItemCount}",
+                )
+                onAutoplayKickIfNeeded(wrappedPlayer)
+            }
             wrappedPlayer.seekToNext()
+            onPrepareIfIdle(wrappedPlayer, wasIdleOrError, "next")
         }
     }
 
@@ -10815,6 +11125,12 @@ class PlaybackService : MediaLibraryService() {
 
         /** How many times one track is picked up off the floor — see [recoverFrom]. */
         const val MAX_RECOVERIES = 2
+
+        /** How often the buffering watchdog checks for forward buffer progress. */
+        const val BUFFERING_WATCHDOG_POLL_MS = 5_000L
+
+        /** Continuous stall duration in STATE_BUFFERING before triggering recovery. */
+        const val BUFFERING_STALL_TIMEOUT_MS = 25_000L
 
         /**
          * How many tracks in a row may be skipped for a plain playback error

@@ -66,8 +66,11 @@ class ChunkedDataSource(
      * the last range ends. Every progressive googlevideo URL carries it as
      * `clen`, which costs nothing to read; anything else is forwarded as-is.
      */
+    private var activeSpec: DataSpec? = null
+
     override fun open(dataSpec: DataSpec): Long {
         baseSpec = dataSpec
+        activeSpec = dataSpec
         position = dataSpec.position
 
         val total = dataSpec.uri.getQueryParameter("clen")?.toLongOrNull()
@@ -113,6 +116,7 @@ class ChunkedDataSource(
             .setPosition(position)
             .setLength(length)
             .build()
+        activeSpec = spec
         try {
             upstream.open(spec)
         } catch (e: Exception) {
@@ -121,10 +125,11 @@ class ChunkedDataSource(
             // the time this surfaces as a playback error. A cancelled read-ahead
             // arrives here too and means nothing — see [AudioCache.prefetchQueue].
             if (e !is InterruptedIOException) {
+                val status = (e as? HttpDataSource.InvalidResponseCodeException)?.responseCode
                 TrackLog.w(
                     TAG,
-                    "range $position-${position + length - 1} refused for " +
-                        "${spec.uri.getQueryParameter("c")}: ${e.message}",
+                    "range $position-${position + length - 1} refused (http=${status ?: "io"}) for " +
+                        "${PlaybackRecoveryPolicy.redactUrlForLog(spec.uri.toString())}: ${e.message}",
                 )
                 // This is the only place a refusal of the *real* fetch is seen.
                 // Left here it is just a failed track; handed back, it is the
@@ -151,7 +156,22 @@ class ChunkedDataSource(
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-        if (passthrough) return upstream.read(buffer, offset, length)
+        if (passthrough) {
+            return try {
+                upstream.read(buffer, offset, length)
+            } catch (e: Exception) {
+                if (e !is InterruptedIOException) {
+                    activeSpec?.let { spec ->
+                        TrackLog.w(
+                            TAG,
+                            "stream read interrupted on ${PlaybackRecoveryPolicy.redactUrlForLog(spec.uri.toString())}: ${e.message}",
+                        )
+                        report(spec, e)
+                    }
+                }
+                throw e
+            }
+        }
         if (bytesRemaining == 0L) return C.RESULT_END_OF_INPUT
 
         // A range that ends early is re-opened for the part that didn't
@@ -163,7 +183,20 @@ class ChunkedDataSource(
                 closeChunk()
                 openChunk()
             }
-            val read = upstream.read(buffer, offset, minOf(length.toLong(), chunkRemaining).toInt())
+            val read = try {
+                upstream.read(buffer, offset, minOf(length.toLong(), chunkRemaining).toInt())
+            } catch (e: Exception) {
+                if (e !is InterruptedIOException) {
+                    activeSpec?.let { spec ->
+                        TrackLog.w(
+                            TAG,
+                            "chunk read failed at $position on ${PlaybackRecoveryPolicy.redactUrlForLog(spec.uri.toString())}: ${e.message}",
+                        )
+                        report(spec, e)
+                    }
+                }
+                throw e
+            }
             if (read != C.RESULT_END_OF_INPUT) {
                 position += read
                 chunkRemaining -= read
@@ -189,6 +222,7 @@ class ChunkedDataSource(
     override fun close() {
         closeChunk()
         baseSpec = null
+        activeSpec = null
         bytesRemaining = 0L
         chunkRemaining = 0L
     }

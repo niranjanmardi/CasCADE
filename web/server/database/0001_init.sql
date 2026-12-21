@@ -112,7 +112,7 @@ INSERT INTO releases (
   'CasCade-v1.5.0-ARM64.apk',
   'https://github.com/niranjanmardi/CasCADE/releases/download/v1.5.0/CasCade-v1.5.0-ARM64.apk',
   45959471,
-  '2C9BEF7A4AB4C892C857F9AF257A978C29A3423B4FC85F5DF4631A864AE1A92B',
+  '6E3DC9F6B709F4CEB8214AD329EE12624B9FAE50173419A777EEAEBD8FEFD6E2',
   'Signature Light theme & Liquid Glass defaults; Personalized animated startup sequence; Dynamic Bento Home feed; Dedicated Artists & Videos tabs; Hardened playback initialization; 5-tab navigation (Home, Explore, Artists, Videos, Library).',
   '2026-12-19',
   1,
