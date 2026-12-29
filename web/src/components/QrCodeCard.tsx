@@ -32,7 +32,7 @@ export function QrCodeCard({ url, label = 'Scan with Android phone' }: QrCodeCar
   }, [url]);
 
   return (
-    <div className="liquid-glass-strong inline-flex flex-col items-center gap-2.5 rounded-[22px] p-3.5">
+    <div className="liquid-glass-strong liquid-sheen inline-flex flex-col items-center gap-2.5 rounded-[22px] p-3.5 transition-transform duration-300 hover:scale-[1.02]">
       <div className="overflow-hidden rounded-2xl border border-white/80 bg-white/95 p-1.5 shadow-sm">
         {svgMarkup ? (
           <div
@@ -46,7 +46,7 @@ export function QrCodeCard({ url, label = 'Scan with Android phone' }: QrCodeCar
           </div>
         )}
       </div>
-      <span className="text-[11px] font-semibold text-[#525259]">{label}</span>
+      <span className="text-[11px] font-semibold text-[#4A4A52]">{label}</span>
     </div>
   );
 }

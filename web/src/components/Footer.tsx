@@ -4,7 +4,7 @@ import { SITE_CONFIG } from '@/data/siteConfig';
 export function Footer() {
   return (
     <footer className="mt-14 px-3 pb-6 sm:px-6 lg:px-8">
-      <div className="liquid-glass-strong mx-auto flex max-w-6xl flex-col gap-6 rounded-[28px] px-6 py-7 lg:flex-row lg:items-center lg:justify-between lg:px-8">
+      <div className="liquid-glass-strong liquid-sheen mx-auto flex max-w-6xl flex-col gap-6 rounded-[28px] px-6 py-7 lg:flex-row lg:items-center lg:justify-between lg:px-8">
         <div className="space-y-2">
           <div className="flex items-center gap-2.5">
             <img

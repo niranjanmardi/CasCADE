@@ -17,11 +17,11 @@ export function Navbar() {
 
   return (
     <header className="sticky top-3 z-50 px-3 pt-1 sm:top-4 sm:px-6 lg:px-8">
-      <div className="liquid-glass-strong mx-auto flex max-w-6xl items-center justify-between rounded-full px-3.5 py-2 sm:px-5 sm:py-2.5">
+      <div className="liquid-glass-strong liquid-sheen mx-auto flex max-w-6xl items-center justify-between rounded-full px-3.5 py-2 sm:px-5 sm:py-2.5">
         <Link
           to="/#home"
           onClick={() => setOpen(false)}
-          className="flex items-center gap-2.5 pl-1 focus:outline-none"
+          className="flex items-center gap-2.5 pl-1 transition-transform duration-300 hover:scale-[1.02] focus:outline-none"
         >
           <img
             src="/images/cascade-logo.png"
@@ -41,7 +41,7 @@ export function Navbar() {
             <Link
               key={item.label}
               to={item.to}
-              className="rounded-full px-4 py-1.5 text-sm font-semibold text-zinc-700 transition-all hover:bg-white/75 hover:text-[#FF6B00] hover:shadow-sm"
+              className="rounded-full px-4 py-1.5 text-sm font-semibold text-zinc-800 transition-all duration-200 hover:bg-white/60 hover:text-[#FF6B00] hover:shadow-sm active:scale-95"
             >
               {item.label}
             </Link>
@@ -59,7 +59,7 @@ export function Navbar() {
           ) : null}
           <Link
             to="/#download"
-            className="cascade-btn-primary inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm font-semibold"
+            className="cascade-btn-primary liquid-sheen inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm font-semibold"
           >
             <Download className="h-4 w-4" />
             Download App
@@ -78,14 +78,14 @@ export function Navbar() {
       </div>
 
       {open ? (
-        <div className="liquid-glass-strong mx-auto mt-2.5 max-w-6xl rounded-[28px] p-3.5 md:hidden">
+        <div className="liquid-glass-strong animate-panel-reveal mx-auto mt-2.5 max-w-6xl rounded-[28px] p-3.5 md:hidden">
           <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
             {NAV_LINKS.map((item) => (
               <Link
                 key={item.label}
                 to={item.to}
                 onClick={() => setOpen(false)}
-                className="rounded-2xl px-4 py-2.5 text-sm font-semibold text-zinc-800 transition hover:bg-white/70 hover:text-[#FF6B00]"
+                className="rounded-2xl px-4 py-2.5 text-sm font-semibold text-zinc-800 transition hover:bg-white/55 hover:text-[#FF6B00]"
               >
                 {item.label}
               </Link>
@@ -93,7 +93,7 @@ export function Navbar() {
             <Link
               to="/#download"
               onClick={() => setOpen(false)}
-              className="cascade-btn-primary mt-2 inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold"
+              className="cascade-btn-primary liquid-sheen mt-2 inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold"
             >
               <Download className="h-4 w-4" />
               Download App
