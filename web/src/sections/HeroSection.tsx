@@ -14,7 +14,7 @@ export function HeroSection() {
           <div className="inline-flex items-center gap-3 rounded-full border border-orange-500/20 bg-white/75 px-4 py-1.5 shadow-sm backdrop-blur-md">
             <WaveformBars compact />
             <span className="text-xs font-bold tracking-wider text-[#C83316]">
-              CASCADE v1.5.0 &bull; ANDROID
+              CASCADE v1.6.0 &bull; ANDROID
             </span>
           </div>
 

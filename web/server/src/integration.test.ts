@@ -73,7 +73,7 @@ describe('CasCade Official Render PostgreSQL API end-to-end integration', () => 
     const relRes = await fetch(`${baseUrl}/api/releases`);
     expect(relRes.status).toBe(200);
     const relData = (await relRes.json()) as { releases: Array<{ version: string; version_code: number }> };
-    expect(relData.releases[0]?.version).toBe('1.5.0');
+    expect(relData.releases[0]?.version).toBe('1.6.0');
     expect(relData.releases[0]?.version_code).toBe(54);
   });
 
@@ -88,12 +88,12 @@ describe('CasCade Official Render PostgreSQL API end-to-end integration', () => 
     await fetch(`${baseUrl}/api/downloads/track`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ version: '1.5.0', eventType: 'click' }),
+      body: JSON.stringify({ version: '1.6.0', eventType: 'click' }),
     });
     const afterSuccess = await fetch(`${baseUrl}/api/downloads/track`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ version: '1.5.0', eventType: 'success' }),
+      body: JSON.stringify({ version: '1.6.0', eventType: 'success' }),
     });
     expect(afterSuccess.status).toBe(200);
     const afterJson = (await afterSuccess.json()) as { totalClicks: number; totalDownloads: number };

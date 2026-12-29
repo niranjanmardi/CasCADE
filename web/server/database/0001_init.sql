@@ -88,6 +88,8 @@ CREATE TABLE IF NOT EXISTS contact_messages (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+UPDATE releases SET is_latest = 0 WHERE version = '1.5.0';
+
 INSERT INTO releases (
   version,
   version_code,
@@ -104,6 +106,21 @@ INSERT INTO releases (
   is_latest
 ) VALUES
 (
+  '1.6.0',
+  54,
+  'Android',
+  'arm64-v8a',
+  'com.isaisambavam.app',
+  'app-prod-arm64-v8a-release.apk',
+  'https://github.com/niranjanmardi/CasCADE/releases/download/v1.6.0/app-prod-arm64-v8a-release.apk',
+  45723110,
+  '8CCE65943A335405FB7D28A85151E8394E7801459F2133CC2554748AAF47477C',
+  'Major release featuring a refined Liquid Glass interface, improved music playback and recovery reliability, smoother navigation and responsiveness, and overall stability fixes.',
+  '2026-12-29',
+  1,
+  1
+),
+(
   '1.5.0',
   54,
   'Android',
@@ -116,6 +133,6 @@ INSERT INTO releases (
   'Signature Light theme & Liquid Glass defaults; Personalized animated startup sequence; Dynamic Bento Home feed; Dedicated Artists & Videos tabs; Hardened playback initialization; 5-tab navigation (Home, Explore, Artists, Videos, Library).',
   '2026-12-19',
   1,
-  1
+  0
 )
 ON CONFLICT (version) DO NOTHING;

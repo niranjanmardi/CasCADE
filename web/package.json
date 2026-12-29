@@ -1,6 +1,6 @@
 {
   "name": "cascade-official",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "CasCade Official – Personalized Android music discovery website, APK download center, and Render PostgreSQL API.",
   "private": true,
   "type": "module",

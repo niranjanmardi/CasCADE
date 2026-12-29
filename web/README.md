@@ -5,7 +5,7 @@ Official website, APK Download Center, Release Updates, Screenshot Gallery, and 
 
 - **Repository:** `https://github.com/niranjanmardi/CasCADE`
 - **Android Application Package:** `com.isaisambavam.app`
-- **Latest Verified Release:** `CasCade v1.5.0` (`versionCode: 54`, `arm64-v8a`)
+- **Latest Verified Release:** `CasCade v1.6.0` (`versionCode: 54`, `arm64-v8a`)
 
 ---
 
@@ -117,7 +117,7 @@ The repository includes a ready-to-use Render Blueprint at [`../render.yaml`](..
    - **`cascade-official-api`**: Node Web Service (`rootDir: web/server`, `buildCommand: npm install && npm run build`, `startCommand: npm start`, healthcheck `/api/health`)
    - **`cascade-official`**: Render Static Site (`rootDir: web`, `buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build`, `staticPublishPath: dist`, SPA rewrite `/* -> /index.html`)
 3. Set `ADMIN_PASSWORD_HASH` on **`cascade-official-api`** (`Render` auto-generates `ADMIN_TOKEN_SECRET` and `RATE_LIMIT_SALT`), and confirm `VITE_API_BASE_URL` / `CORS_ORIGIN` match your live `.onrender.com` URLs if your Render service names receive random suffixes.
-4. Host the signed APK (`CasCade-v1.5.0-ARM64.apk`) on GitHub Releases rather than committing binaries to Git.
+4. Host the signed APK (`app-prod-arm64-v8a-release.apk`) on GitHub Releases rather than committing binaries to Git.
 
 ---
 

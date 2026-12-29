@@ -29,7 +29,7 @@ export function Navbar() {
             className="h-7 w-auto object-contain"
           />
           <span className="hidden rounded-full border border-orange-500/25 bg-orange-500/10 px-2.5 py-0.5 text-[11px] font-bold text-[#C83316] sm:inline-block">
-            v1.5.0
+            v1.6.0
           </span>
         </Link>
 

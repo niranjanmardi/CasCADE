@@ -1,6 +1,6 @@
 {
   "name": "cascade-official-api",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "CasCade Official API backend for Render Web Service + PostgreSQL",
   "private": true,
   "type": "module",

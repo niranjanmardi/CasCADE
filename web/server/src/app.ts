@@ -168,7 +168,7 @@ export function createApiHttpServer(db: QueryableDb, config: ServerConfig): Serv
                   release_date, is_published, is_latest
            FROM releases
            WHERE is_published = 1
-           ORDER BY version_code DESC`,
+           ORDER BY is_latest DESC, version_code DESC, id DESC`,
         );
         writeJson(req, res, config, { releases: result.rows.map(normalizeRelease) });
         return;
@@ -235,7 +235,7 @@ export function createApiHttpServer(db: QueryableDb, config: ServerConfig): Serv
           return;
         }
 
-        const version = sanitizeText(body.version || '1.5.0', 24);
+        const version = sanitizeText(body.version || '1.6.0', 24);
         const eventType = body.eventType === 'click' ? 'click' : 'success';
         const ipHash = hashClientIp(req, salt);
         const allowed = await checkRateLimit(db, `dl:${eventType}:${ipHash}`, 30, 600);

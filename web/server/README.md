@@ -12,7 +12,7 @@ Node.js 22+ HTTP & PostgreSQL backend powering **CasCade Official** on **Render*
 - `POST /api/admin/login` & `/api/admin/*` — Server-signed HMAC admin dashboard endpoints
 
 ## Database Schema
-- [`database/0001_init.sql`](database/0001_init.sql) runs idempotently on server startup (`runMigrations`) to create tables and seed verified CasCade release metadata (`v1.5.0`, `v1.4.0`, `v1.3.3`).
+- [`database/0001_init.sql`](database/0001_init.sql) runs idempotently on server startup (`runMigrations`) to create tables and seed verified CasCade release metadata (`v1.6.0`, `v1.5.0`).
 
 ## Local Setup & Integration Tests
 
