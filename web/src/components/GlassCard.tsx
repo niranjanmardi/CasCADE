@@ -6,5 +6,5 @@ interface GlassCardProps {
 }
 
 export function GlassCard({ children, className = '' }: GlassCardProps) {
-  return <div className={`surface-card rounded-2xl ${className}`}>{children}</div>;
+  return <div className={`surface-card rounded-[28px] ${className}`}>{children}</div>;
 }

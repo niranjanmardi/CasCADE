@@ -42,7 +42,7 @@ export function ScreenshotGallery() {
       <div className="mx-auto max-w-6xl space-y-7">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div className="max-w-xl space-y-2">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#FF6B00]">
+            <span className="liquid-glass-inset inline-block rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-[#FF6B00]">
               Screenshots
             </span>
             <h2 className="font-display text-3xl font-extrabold tracking-tight text-[#1C1C1E] sm:text-4xl">
@@ -50,14 +50,14 @@ export function ScreenshotGallery() {
             </h2>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-semibold text-[#5E5E64]">
+          <div className="flex items-center gap-2.5">
+            <span className="liquid-glass-inset rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#525259]">
               0{selectedIndex + 1} / 0{total}
             </span>
             <button
               type="button"
               onClick={() => step(-1)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-black/10 bg-white/80 text-[#1C1C1E] shadow-sm transition hover:border-orange-500/50"
+              className="liquid-glass-pill inline-flex h-10 w-10 items-center justify-center rounded-full text-[#1C1C1E]"
               aria-label="Previous screenshot"
             >
               <ChevronLeft className="h-5 w-5" />
@@ -65,7 +65,7 @@ export function ScreenshotGallery() {
             <button
               type="button"
               onClick={() => step(1)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-black/10 bg-white/80 text-[#1C1C1E] shadow-sm transition hover:border-orange-500/50"
+              className="liquid-glass-pill inline-flex h-10 w-10 items-center justify-center rounded-full text-[#1C1C1E]"
               aria-label="Next screenshot"
             >
               <ChevronRight className="h-5 w-5" />
@@ -79,8 +79,8 @@ export function ScreenshotGallery() {
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
           >
-            <div className="relative w-full max-w-[285px] rounded-[42px] border-[6px] border-[#1C1C1E] bg-[#1C1C1E] p-2 shadow-2xl">
-              <div className="relative overflow-hidden rounded-[32px] bg-[#FFF7F2]">
+            <div className="liquid-device-bezel relative w-full max-w-[294px] rounded-[46px] p-2.5">
+              <div className="relative overflow-hidden rounded-[36px] border border-black/10 bg-[#FFF7F2]">
                 <img
                   src={current.src}
                   alt={`CasCade ${current.title}`}
@@ -91,15 +91,18 @@ export function ScreenshotGallery() {
                 <button
                   type="button"
                   onClick={() => setLightboxOpen(true)}
-                  className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm hover:bg-black"
+                  className="liquid-glass-strong absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#1C1C1E] transition hover:scale-105"
                 >
-                  <Maximize2 className="h-3.5 w-3.5" />
+                  <Maximize2 className="h-3.5 w-3.5 text-[#FF6B00]" />
                   Zoom
                 </button>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5" aria-label="Gallery indicators">
+            <div
+              className="liquid-glass-inset flex items-center gap-1.5 rounded-full px-3 py-2"
+              aria-label="Gallery indicators"
+            >
               {APP_SCREENSHOTS.map((shot, idx) => (
                 <button
                   key={shot.id}
@@ -107,7 +110,9 @@ export function ScreenshotGallery() {
                   onClick={() => setSelectedIndex(idx)}
                   aria-label={`View ${shot.title}`}
                   className={`h-1.5 rounded-full transition-all ${
-                    idx === selectedIndex ? 'w-6 bg-[#FF6B00]' : 'w-1.5 bg-zinc-300 hover:bg-zinc-400'
+                    idx === selectedIndex
+                      ? 'w-6 bg-gradient-to-r from-[#FF6B00] to-[#FF3B30]'
+                      : 'w-1.5 bg-zinc-400/50 hover:bg-zinc-500/70'
                   }`}
                 />
               ))}
@@ -122,8 +127,10 @@ export function ScreenshotGallery() {
                   key={shot.id}
                   type="button"
                   onClick={() => setSelectedIndex(index)}
-                  className={`surface-card rounded-2xl p-4 text-left transition ${
-                    active ? 'border-[#FF6B00]/60 bg-white' : 'hover:border-orange-400/40'
+                  className={`rounded-[22px] p-4 text-left transition-all ${
+                    active
+                      ? 'liquid-glass-strong ring-2 ring-[#FF6B00]/45'
+                      : 'surface-card hover:-translate-y-0.5 hover:border-orange-400/40'
                   }`}
                 >
                   <div className="flex items-center justify-between">
@@ -135,7 +142,7 @@ export function ScreenshotGallery() {
                   <div className="mt-1 font-display text-sm font-bold text-[#1C1C1E]">
                     {shot.title}
                   </div>
-                  <p className="mt-1 line-clamp-2 text-xs text-[#5E5E64]">{shot.description}</p>
+                  <p className="mt-1 line-clamp-2 text-xs text-[#525259]">{shot.description}</p>
                 </button>
               );
             })}
@@ -145,20 +152,20 @@ export function ScreenshotGallery() {
 
       {lightboxOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1C1E]/45 p-4 backdrop-blur-xl"
           role="dialog"
           aria-modal="true"
           aria-label={`${current.title} preview`}
           onClick={() => setLightboxOpen(false)}
         >
           <div
-            className="relative max-h-[90vh] max-w-md overflow-hidden rounded-3xl border border-white/20 bg-[#1C1C1E] p-2.5"
+            className="liquid-device-bezel relative max-h-[90vh] max-w-md overflow-hidden rounded-[40px] p-2.5"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setLightboxOpen(false)}
-              className="absolute right-4 top-4 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/75 text-white hover:bg-black"
+              className="liquid-glass-strong absolute right-5 top-5 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full text-[#1C1C1E] transition hover:scale-105"
               aria-label="Close preview"
             >
               <X className="h-5 w-5" />
@@ -166,7 +173,7 @@ export function ScreenshotGallery() {
             <img
               src={current.src}
               alt={current.title}
-              className="max-h-[84vh] w-auto rounded-2xl object-contain"
+              className="max-h-[84vh] w-auto rounded-[32px] object-contain"
             />
           </div>
         </div>

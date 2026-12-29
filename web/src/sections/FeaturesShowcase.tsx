@@ -12,7 +12,7 @@ export function FeaturesShowcase() {
       <div className="mx-auto max-w-6xl space-y-7">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div className="max-w-xl space-y-2">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#FF6B00]">
+            <span className="liquid-glass-inset inline-block rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-[#FF6B00]">
               Features
             </span>
             <h2 className="font-display text-3xl font-extrabold tracking-tight text-[#1C1C1E] sm:text-4xl">
@@ -20,7 +20,7 @@ export function FeaturesShowcase() {
             </h2>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="liquid-glass-inset flex flex-wrap gap-1.5 rounded-[24px] p-1.5 sm:rounded-full">
             {FEATURE_SHOWCASE.map((item) => {
               const active = item.id === activeId;
               return (
@@ -31,7 +31,7 @@ export function FeaturesShowcase() {
                   className={`rounded-full px-4 py-2 text-xs font-semibold transition sm:text-sm ${
                     active
                       ? 'cascade-btn-primary'
-                      : 'border border-black/10 bg-white/75 text-zinc-700 hover:border-orange-400/50 hover:text-[#1C1C1E]'
+                      : 'text-zinc-700 hover:bg-white/65 hover:text-[#1C1C1E]'
                   }`}
                 >
                   {item.label}
@@ -44,16 +44,19 @@ export function FeaturesShowcase() {
         <GlassCard className="p-6 sm:p-9">
           <div className="grid items-center gap-8 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-7">
-              <span className="inline-block rounded-full border border-orange-500/25 bg-orange-500/10 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[#C83316]">
+              <span className="liquid-glass-inset inline-block rounded-full px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[#C83316]">
                 {current.label}
               </span>
               <h3 className="font-display text-2xl font-extrabold text-[#1C1C1E] sm:text-3xl">
                 {current.headline}
               </h3>
-              <p className="text-base leading-relaxed text-[#5E5E64]">{current.summary}</p>
-              <ul className="space-y-2 pt-1">
+              <p className="text-base leading-relaxed text-[#525259]">{current.summary}</p>
+              <ul className="space-y-2.5 pt-1">
                 {current.highlights.map((bullet) => (
-                  <li key={bullet} className="flex items-start gap-2.5 text-sm font-medium text-zinc-800">
+                  <li
+                    key={bullet}
+                    className="liquid-glass-inset flex items-start gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-medium text-zinc-800"
+                  >
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#FF6B00]" />
                     <span>{bullet}</span>
                   </li>
@@ -69,10 +72,10 @@ export function FeaturesShowcase() {
                     key={card.id}
                     type="button"
                     onClick={() => setActiveId(card.id)}
-                    className={`rounded-2xl border p-4 text-left transition ${
+                    className={`rounded-[22px] p-4 text-left transition-all ${
                       selected
-                        ? 'border-[#FF6B00]/50 bg-orange-500/10'
-                        : 'border-black/[0.07] bg-white/60 hover:border-orange-400/40 hover:bg-white'
+                        ? 'liquid-glass-strong ring-2 ring-[#FF6B00]/45'
+                        : 'liquid-glass-inset hover:-translate-y-0.5 hover:bg-white/65'
                     }`}
                   >
                     <div className="text-[11px] font-bold uppercase tracking-wider text-[#FF6B00]">
