@@ -1,0 +1,148 @@
+@import "tailwindcss";
+
+:root,
+html[data-theme="light"] {
+  --cc-bg: #fff5ee;
+  --cc-ink: #1c1c1e;
+  --cc-muted: #52525b;
+  --cc-glass: rgba(255, 255, 255, 0.44);
+  --cc-glass-strong: rgba(255, 255, 255, 0.68);
+  --cc-glass-inset: rgba(255, 255, 255, 0.34);
+  --cc-border: rgba(255, 255, 255, 0.78);
+  --cc-border-subtle: rgba(28, 28, 30, 0.08);
+  --cc-shadow: 0 24px 56px -26px rgba(150, 52, 16, 0.22);
+  --cc-bg-gradient:
+    radial-gradient(circle at 12% 8%, rgba(255, 168, 102, 0.46), transparent 44%),
+    radial-gradient(circle at 88% 12%, rgba(255, 76, 66, 0.28), transparent 40%),
+    radial-gradient(circle at 72% 76%, rgba(255, 140, 68, 0.24), transparent 44%),
+    linear-gradient(160deg, #fff9f5 0%, #ffede1 50%, #fff4ec 100%);
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  --cc-bg: #0c0a0d;
+  --cc-ink: #f9fafb;
+  --cc-muted: #a1a1aa;
+  --cc-glass: rgba(28, 24, 30, 0.56);
+  --cc-glass-strong: rgba(24, 21, 27, 0.78);
+  --cc-glass-inset: rgba(255, 255, 255, 0.07);
+  --cc-border: rgba(255, 255, 255, 0.14);
+  --cc-border-subtle: rgba(255, 255, 255, 0.1);
+  --cc-shadow: 0 28px 64px -26px rgba(0, 0, 0, 0.75);
+  --cc-bg-gradient:
+    radial-gradient(circle at 14% 10%, rgba(255, 107, 0, 0.24), transparent 42%),
+    radial-gradient(circle at 88% 16%, rgba(255, 59, 48, 0.2), transparent 40%),
+    radial-gradient(circle at 55% 84%, rgba(200, 51, 22, 0.16), transparent 46%),
+    linear-gradient(165deg, #0d0b0e 0%, #141016 52%, #0a090c 100%);
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background-color: var(--cc-bg);
+  color: var(--cc-ink);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--cc-bg-gradient);
+  color: var(--cc-ink);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: 'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif;
+}
+
+.glass-surface {
+  background: var(--cc-glass);
+  backdrop-filter: blur(26px) saturate(1.85);
+  -webkit-backdrop-filter: blur(26px) saturate(1.85);
+  border: 1px solid var(--cc-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    var(--cc-shadow);
+}
+
+.glass-strong {
+  background: var(--cc-glass-strong);
+  backdrop-filter: blur(32px) saturate(1.95);
+  -webkit-backdrop-filter: blur(32px) saturate(1.95);
+  border: 1px solid var(--cc-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    var(--cc-shadow);
+}
+
+.glass-inset {
+  background: var(--cc-glass-inset);
+  backdrop-filter: blur(16px) saturate(1.6);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  border: 1px solid var(--cc-border);
+}
+
+.glass-pill {
+  background: var(--cc-glass);
+  backdrop-filter: blur(18px) saturate(1.7);
+  -webkit-backdrop-filter: blur(18px) saturate(1.7);
+  border: 1px solid var(--cc-border);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+}
+
+.glass-pill:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 107, 0, 0.45);
+}
+
+.cascade-accent-btn {
+  background: linear-gradient(135deg, #ff7a1a 0%, #ff5418 55%, #ff3b30 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 14px 28px -12px rgba(255, 59, 48, 0.5);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
+}
+
+.cascade-accent-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+}
+
+.cascade-accent-btn:active {
+  transform: scale(0.975);
+}
+
+.cascade-gradient-text {
+  background: linear-gradient(110deg, #ff6b00 0%, #ff3b30 60%, #ff8f40 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@keyframes pageFadeIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-page-in {
+  animation: pageFadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-page-in {
+    animation: none !important;
+  }
+}
