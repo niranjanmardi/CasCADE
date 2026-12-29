@@ -5,6 +5,7 @@ import { DownloadCenter } from '@/sections/DownloadCenter';
 import { FeaturesShowcase } from '@/sections/FeaturesShowcase';
 import { HeroSection } from '@/sections/HeroSection';
 import { ScreenshotGallery } from '@/sections/ScreenshotGallery';
+import { TryAppSection } from '@/sections/TryAppSection';
 
 export function HomePage() {
   const { hash } = useLocation();
@@ -21,6 +22,7 @@ export function HomePage() {
   return (
     <MainLayout>
       <HeroSection />
+      <TryAppSection />
       <FeaturesShowcase />
       <ScreenshotGallery />
       <DownloadCenter />

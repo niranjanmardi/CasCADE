@@ -1,4 +1,4 @@
-import { ArrowRight, Download, Layers, ShieldCheck, Sparkles } from 'lucide-react';
+import { Download, Layers, Play, ShieldCheck, Sparkles } from 'lucide-react';
 import { Link } from 'react-router';
 import { WaveformBars } from '@/components/WaveformBars';
 import { SITE_CONFIG } from '@/data/siteConfig';
@@ -56,18 +56,18 @@ export function HeroSection() {
             style={{ animationDelay: '250ms' }}
           >
             <Link
-              to="/#download"
+              to="/#try-app"
               className="cascade-btn-primary liquid-sheen inline-flex items-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-bold sm:text-base"
             >
-              <Download className="h-5 w-5" />
-              Download for Android
+              <Play className="h-5 w-5 fill-white" />
+              Try App Live
             </Link>
             <Link
-              to="/#features"
+              to="/#download"
               className="liquid-glass-pill liquid-sheen inline-flex items-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold text-[#1C1C1E] sm:text-base"
             >
-              Explore Features
-              <ArrowRight className="h-4 w-4 text-[#FF6B00]" />
+              <Download className="h-4 w-4 text-[#FF6B00]" />
+              Download APK
             </Link>
           </div>
         </div>

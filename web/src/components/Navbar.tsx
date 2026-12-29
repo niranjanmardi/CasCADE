@@ -5,6 +5,7 @@ import { SITE_CONFIG } from '@/data/siteConfig';
 
 const NAV_LINKS = [
   { label: 'Home', to: '/#home' },
+  { label: 'Try App', to: '/#try-app' },
   { label: 'Features', to: '/#features' },
   { label: 'Screenshots', to: '/#screenshots' },
   { label: 'Download', to: '/#download' },
